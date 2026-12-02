@@ -178,8 +178,12 @@ console.log("built CSS");
 const distDir = at("client", "dist-android", "assets");
 let builtCss = "";
 if (existsSync(distDir)) {
-  const cssFile = readdirSync(distDir).find((f) => f.endsWith(".css"));
-  if (cssFile) builtCss = readFileSync(join(distDir, cssFile), "utf8");
+  // All shipped CSS, not just the first file: the lazy MusicHub chunk
+  // ships its own .css, and readdir order is not guaranteed — taking
+  // only the first .css file can grab the chunk CSS, which has none of
+  // the app rules (.scan-view, fadeUp) and fails every check below.
+  const cssFiles = readdirSync(distDir).filter((f) => f.endsWith(".css"));
+  builtCss = cssFiles.map((f) => readFileSync(join(distDir, f), "utf8")).join("\n");
 }
 if (builtCss) {
   check("built CSS keeps .scan-view fixed", /\.scan-view\{position:fixed/.test(builtCss));
@@ -272,7 +276,7 @@ setTimeout(() => {
 console.log("stamp + docs");
 {
   const stamp = read(["client", "src", "build-stamp.ts"]);
-  check("stamp is v85-2026-12-02-overhaul", has(stamp, '"v85-2026-12-02-overhaul"'));
+  check("stamp is v86-2026-12-02-favorites-sheet", has(stamp, '"v86-2026-12-02-favorites-sheet"'));
   check("shell stays 7 (no native change)", /SHELL_VERSION = 7/.test(stamp));
   const plan = read(["DATA-PLAN.md"]);
   check("DATA-PLAN has a v80 section", has(plan, "## Photo required sheet opens below the viewport") && has(plan, "v80"));

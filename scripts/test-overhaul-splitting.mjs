@@ -14,7 +14,7 @@
 // check so the gap stays visible, with the blocker named in the failure
 // text):
 //  - the v85 stamp: client/src/build-stamp.ts is bumped separately at
-//    integration; this harness checks for "v85-2026-12-02-overhaul".
+//    integration; this harness checks for "v86-2026-12-02-favorites-sheet".
 //
 // The Firebase gap is CLOSED in this same overhaul (it used to be the
 // second expected failure): App.tsx -> cashable/cashable.ts ->
@@ -145,7 +145,7 @@ if (!existsSync(join(dist, "index.html")) || !existsSync(assetsDir)) {
   const stampSrc = read(["client", "src", "build-stamp.ts"]);
   const stamp = /SPLASH_BUILD_STAMP\s*=\s*"([^"]+)"/.exec(stampSrc)?.[1];
   console.log(`  stamp in build-stamp.ts: ${stamp}`);
-  check('stamp is "v85-2026-12-02-overhaul"', stamp === "v85-2026-12-02-overhaul",
+  check('stamp is "v86-2026-12-02-favorites-sheet"', stamp === "v86-2026-12-02-favorites-sheet",
     "build-stamp.ts is bumped separately at integration");
   check("shell stays 7 (no native change)", /SHELL_VERSION = 7/.test(stampSrc));
   const tmp = mkdtempSync(join(tmpdir(), "ota-overhaul-"));

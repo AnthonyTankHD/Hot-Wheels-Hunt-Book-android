@@ -1568,7 +1568,8 @@ button.gallery-name:active { opacity: 0.75; }
   contain-intrinsic-size: auto 320px;
 }
 
-.game-shot a { display: block; }
+.game-shot a,
+.game-shot-open { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
 
 .game-shot img {
   display: block;

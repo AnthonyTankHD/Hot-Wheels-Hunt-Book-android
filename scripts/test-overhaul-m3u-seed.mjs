@@ -206,7 +206,7 @@ check(
 // --- 5. build identity ----------------------------------------------------
 console.log("stamp");
 const stamp = read(["client", "src", "build-stamp.ts"]);
-check('stamp is v85-2026-12-02-overhaul', has(stamp, '"v85-2026-12-02-overhaul"'));
+check('stamp is v86-2026-12-02-favorites-sheet', has(stamp, '"v86-2026-12-02-favorites-sheet"'));
 
 // --- summary --------------------------------------------------------------
 console.log(`\n${pass} passed, ${fail} failed`);

@@ -793,10 +793,15 @@ export function App() {
     }
   };
 
+  // Opening a car must not switch tabs (v86): the sheet is a portaled
+  // overlay above whatever tab is active, so it opens over the tab
+  // Anthony is on and closing it returns there. The old
+  // setTab("cars") here forced every open — from Favorites, Home,
+  // Rankings, Planner, Gallery, Manager — onto the All Cars view
+  // underneath the sheet, so closing the sheet landed on All.
   const openCar = (key: string) => {
     setSelectedKey(key);
     setSideOpen(false);
-    setTab("cars");
   };
 
   const navigate = (next: Tab, filter?: string) => {
@@ -5454,6 +5459,23 @@ function GameGalleryView(props: {
   onChangeGameView: (v: "screenshots" | "cars") => void;
 }) {
   const { data } = props;
+  // The in-app full-size screenshot viewer (v86): the tile used to be
+  // a plain link (href = the blob URL, target _blank), which on Android
+  // navigated the app WebView itself to the blob — destroying the app
+  // document — and dismissing it left a black screen instead of the
+  // gallery. The viewer is a portaled overlay, so no navigation ever
+  // happens and closing returns to the gallery. The image renders with
+  // the browser's normal EXIF handling, so it matches the thumbnail
+  // (which is canvas-baked and orientation-corrected).
+  const [viewShot, setViewShot] = useState<State["gameScreenshots"][number] | null>(null);
+  useEffect(() => {
+    if (!viewShot) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setViewShot(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [viewShot]);
   const shownShots = filterGameScreenshots(data.gameScreenshots, props.shotFilter);
   const shotGameCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -5543,10 +5565,10 @@ function GameGalleryView(props: {
                 return (
                   <li key={s.id} className="game-shot">
                     {s.url ? (
-                      <a
-                        href={s.url}
-                        target="_blank"
-                        rel="noreferrer"
+                      <button
+                        type="button"
+                        className="game-shot-open"
+                        onClick={() => setViewShot(s)}
                         aria-label={`Open screenshot${label ? ` from ${label}` : ""} full size`}
                       >
                         <img
@@ -5555,7 +5577,7 @@ function GameGalleryView(props: {
                           loading="lazy"
                           decoding="async"
                         />
-                      </a>
+                      </button>
                     ) : (
                       <div className="game-shot-unavailable">Screenshot unavailable</div>
                     )}
@@ -5622,6 +5644,43 @@ function GameGalleryView(props: {
             props.renderPhotoGroups(shownGameCarGroups)
           )}
         </>
+      )}
+      {viewShot && (
+        <SheetPortal>
+          <div
+            className="fixed inset-0 z-[70] flex items-center justify-center bg-black/90 p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Game screenshot"
+            onClick={() => setViewShot(null)}
+          >
+            <div className="relative max-h-full max-w-full" onClick={(e) => e.stopPropagation()}>
+              <img
+                src={viewShot.url}
+                alt={
+                  gameScreenshotLabel(viewShot.game)
+                    ? `Screenshot from ${gameScreenshotLabel(viewShot.game)}`
+                    : "Game screenshot"
+                }
+                className="max-h-[80vh] max-w-full object-contain"
+              />
+              <div className="mt-2 flex items-center justify-between gap-3 text-sm text-white">
+                <span>
+                  {gameScreenshotLabel(viewShot.game) ?? "No game tag"} ·{" "}
+                  {new Date(viewShot.createdAt).toLocaleDateString()}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Close screenshot"
+                  className="hw-btn px-4 py-2 text-sm font-bold"
+                  onClick={() => setViewShot(null)}
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </SheetPortal>
       )}
     </div>
   );
