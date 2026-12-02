@@ -1,4 +1,4 @@
-import { integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 export const carState = sqliteTable("car_state", {
   carKey: text("car_key").primaryKey(),
@@ -52,11 +52,13 @@ export const catalogOverrides = sqliteTable("catalog_overrides", {
     .$defaultFn(() => new Date()),
 });
 
-export const photos = sqliteTable("photos", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  carKey: text("car_key"),
-  blobKey: text("blob_key").notNull(),
-  contentType: text("content_type").notNull(),
+export const photos = sqliteTable(
+  "photos",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    carKey: text("car_key"),
+    blobKey: text("blob_key").notNull(),
+    contentType: text("content_type").notNull(),
   // Small preview thumbnail of the same photo (max ~360 px, made by the
   // client from the photo itself), stored as its own blob like the
   // track covers. The Cars list tiles show the thumbnail so the list
@@ -72,7 +74,12 @@ export const photos = sqliteTable("photos", {
   createdAt: integer("created_at", { mode: "timestamp_ms" })
     .notNull()
     .$defaultFn(() => new Date()),
-});
+  },
+  // v85: the hot photo lookups all filter by car (per-car lists, cover
+  // ordering, import dedup), so the car + position pair is indexed —
+  // it serves both the filter and the position ordering.
+  (t) => [index("photos_car_key_position_idx").on(t.carKey, t.position)],
+);
 
 // Songs Anthony picks with the file picker in Music. Only the blob key
 // is stored; the audio bytes live in blob storage like photos/videos.
@@ -94,16 +101,22 @@ export const tracks = sqliteTable("tracks", {
     .$defaultFn(() => new Date()),
 });
 
-export const videos = sqliteTable("videos", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  carKey: text("car_key"),
-  blobKey: text("blob_key").notNull(),
-  name: text("name").notNull().default(""),
-  contentType: text("content_type").notNull(),
-  createdAt: integer("created_at", { mode: "timestamp_ms" })
-    .notNull()
-    .$defaultFn(() => new Date()),
-});
+export const videos = sqliteTable(
+  "videos",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    carKey: text("car_key"),
+    blobKey: text("blob_key").notNull(),
+    name: text("name").notNull().default(""),
+    contentType: text("content_type").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  // v85: videos are looked up per car (deleting a custom car drops its
+  // videos, backup dedup is per car), so the car key is indexed.
+  (t) => [index("videos_car_key_idx").on(t.carKey)],
+);
 
 // Game gallery screenshots (v82). Same photo-storage approach as photos
 // and videos — a SQLite row plus blobs — but a separate table on purpose:
@@ -126,26 +139,38 @@ export const gameScreenshots = sqliteTable("game_screenshots", {
     .$defaultFn(() => new Date()),
 });
 
-export const links = sqliteTable("links", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  url: text("url").notNull(),
-  label: text("label").notNull(),
-  carKey: text("car_key"),
-  createdAt: integer("created_at", { mode: "timestamp_ms" })
-    .notNull()
-    .$defaultFn(() => new Date()),
-});
+export const links = sqliteTable(
+  "links",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    url: text("url").notNull(),
+    label: text("label").notNull(),
+    carKey: text("car_key"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  // v85: links are looked up per car (deleting a custom car drops its
+  // links), so the car key is indexed.
+  (t) => [index("links_car_key_idx").on(t.carKey)],
+);
 
-export const targets = sqliteTable("targets", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  month: text("month").notNull(),
-  text: text("text").notNull(),
-  carKey: text("car_key"),
-  done: integer("done").notNull().default(0),
-  createdAt: integer("created_at", { mode: "timestamp_ms" })
-    .notNull()
-    .$defaultFn(() => new Date()),
-});
+export const targets = sqliteTable(
+  "targets",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    month: text("month").notNull(),
+    text: text("text").notNull(),
+    carKey: text("car_key"),
+    done: integer("done").notNull().default(0),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  // v85: backup import dedups targets by (month, text), so that pair
+  // is indexed.
+  (t) => [index("targets_month_text_idx").on(t.month, t.text)],
+);
 
 export const planDays = sqliteTable(
   "plan_days",
@@ -209,6 +234,11 @@ export const meta = sqliteTable("meta", {
 // the spendable balance is the sum of all rows. kind is one of:
 // seed (the one-time retroactive starting points), car, copy, th,
 // sth, photo, target, daily, shop.
+//
+// No secondary index (v85, checked): the hot queries order by the
+// primary key `id` (latest-first activity) and total with SQL SUMs
+// over the whole log — `createdAt` is never filtered or ordered by,
+// so an index on it would only cost writes.
 export const pointsLog = sqliteTable("points_log", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   kind: text("kind").notNull(),
@@ -243,3 +273,7 @@ export const chatMessages = sqliteTable("chat_messages", {
     .notNull()
     .$defaultFn(() => new Date()),
 });
+
+// No secondary index (v85, checked): chat history is read ordered by
+// the primary key `id` (latest 200), never filtered by date or bot,
+// so the primary key already serves the hot path.

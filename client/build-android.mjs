@@ -26,6 +26,11 @@ const result = await Bun.build({
   entrypoints: [ENTRY],
   outdir: OUTDIR,
   minify: true,
+  // v85: split the bundle — React.lazy tabs (Chat Rooms, Music, Manager,
+  // Recognition) and the M3U seed dynamic import each become their own
+  // chunk in dist-android/assets, so cold open only parses the main
+  // bundle. The OTA packer walks dist-android, so chunks ship with it.
+  splitting: true,
   define: {
     "process.env.NODE_ENV": JSON.stringify("production"),
   },

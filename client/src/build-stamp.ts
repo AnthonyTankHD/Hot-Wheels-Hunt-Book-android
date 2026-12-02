@@ -1,7 +1,7 @@
 // Build identity. Bump SPLASH_BUILD_STAMP in every build that republishes
 // the client; the first number (v52) is what the in-app updater compares.
 // Format: v<number>-<yyyy>-<mm>-<dd>-<short-name>
-export const SPLASH_BUILD_STAMP = "v84-2026-12-02-game-gallery-layout-fix";
+export const SPLASH_BUILD_STAMP = "v85-2026-12-02-overhaul";
 
 // Version of the native Android shell (the installed APK itself). Bump it
 // only when the native side changes (new Capacitor plugin, permissions).

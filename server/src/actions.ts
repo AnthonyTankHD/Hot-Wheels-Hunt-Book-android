@@ -1,6 +1,6 @@
 import { defineAction, InferenceSchemaError, z, type ActionsModule, type Ctx, type SpaceDb } from "./sdk";
 import { hostContracts } from "./contracts";
-import { and, asc, desc, eq, or } from "drizzle-orm";
+import { and, asc, desc, eq, or, sql } from "drizzle-orm";
 import * as schema from "./schema";
 import { CATALOG, GAME_ROSTER_TOTALS, PLEDGE_LINES, QUOTES } from "./catalog";
 import { isGameScreenshotGame } from "./game-gallery";
@@ -213,15 +213,20 @@ type PointsAward = z.infer<typeof pointsAwardSchema>;
 
 const okPointsResponse = z.object({ ok: z.literal(true), points: pointsAwardSchema });
 
+// Points totals, computed by SQL aggregates over the whole log, so
+// they are exact at any log size without reading every row into JS:
+// lifetime is the sum of the positive rows, the balance the sum of
+// all rows. (v85: this replaced an unbounded full-log select iterated
+// in JS; awardPoints and loadPoints both read through here.)
 async function pointsTotals(db: Db): Promise<{ lifetime: number; balance: number }> {
-  const rows = await db.select({ points: schema.pointsLog.points }).from(schema.pointsLog);
-  let lifetime = 0;
-  let balance = 0;
-  for (const r of rows) {
-    balance += r.points;
-    if (r.points > 0) lifetime += r.points;
-  }
-  return { lifetime, balance };
+  const rows = await db
+    .select({
+      lifetime: sql<number>`coalesce(sum(case when ${schema.pointsLog.points} > 0 then ${schema.pointsLog.points} else 0 end), 0)`,
+      balance: sql<number>`coalesce(sum(${schema.pointsLog.points}), 0)`,
+    })
+    .from(schema.pointsLog);
+  const row = rows[0];
+  return { lifetime: row?.lifetime ?? 0, balance: row?.balance ?? 0 };
 }
 
 // One-time retroactive starting points, computed from the collection
@@ -416,21 +421,24 @@ type PointsState = z.infer<typeof pointsStateSchema>;
 // Builds the full points block for getState: counters, the level
 // ladder with unlock state, every title/frame with owned + equipped
 // state, the shop with owned state, and the recent activity log.
+//
+// v85 cap: the activity feed reads only the latest 500 log rows
+// (it shows 30), while lifetime / spendable come from the SQL
+// aggregates in pointsTotals — so the totals are exactly the same as
+// the old uncapped full-log sum at any log size.
+const LOAD_POINTS_CAP = 500;
+
 async function loadPoints(
   db: Db,
   metaRows: { key: string; value: string }[],
 ): Promise<PointsState> {
   await ensurePointsSeeded(db);
-  const [logRows, purchaseRows] = await Promise.all([
-    db.select().from(schema.pointsLog).orderBy(desc(schema.pointsLog.id)),
+  const [totals, logRows, purchaseRows] = await Promise.all([
+    pointsTotals(db),
+    db.select().from(schema.pointsLog).orderBy(desc(schema.pointsLog.id)).limit(LOAD_POINTS_CAP),
     db.select().from(schema.shopPurchases),
   ]);
-  let lifetime = 0;
-  let balance = 0;
-  for (const r of logRows) {
-    balance += r.points;
-    if (r.points > 0) lifetime += r.points;
-  }
+  const { lifetime, balance } = totals;
   const purchased = new Set(purchaseRows.map((r) => r.itemKey));
   const { current, next } = levelFor(lifetime);
 
@@ -1077,7 +1085,10 @@ async function loadState(ctx: Ctx): Promise<StateResponse> {
     ...CATALOG.map((c) => ({ n: c.n, k: c.k })),
     ...customs.map((c) => ({ n: c.name, k: c.carKey })),
   ].sort(compareCars);
-  const missing = allCars.filter((c) => !stateRows.some((r) => r.carKey === c.k && r.owned === 1));
+  // v85: a Set of owned keys — the old `stateRows.some(...)` scan
+  // inside the filter was O(catalog × owned) on every load.
+  const ownedKeys = new Set(stateRows.filter((r) => r.owned === 1).map((r) => r.carKey));
+  const missing = allCars.filter((c) => !ownedKeys.has(c.k));
   const carOfDayKey = missing.length > 0 ? (missing[dayOfYear(now) % missing.length]?.k ?? null) : null;
 
   const progressFor = (kind: string): number => {
@@ -1104,63 +1115,66 @@ async function loadState(ctx: Ctx): Promise<StateResponse> {
   const points = await loadPoints(db, metaRows);
 
   const profileRow = profileRows[0];
-  let photoUrl: string | null = null;
-  if (profileRow?.photoBlobKey) {
-    photoUrl = await blobUrl(ctx, profileRow.photoBlobKey);
-  }
-  const photos = [];
+  // v85: every blob URL resolves in ONE Promise.all, not one await
+  // per row in a for loop (up to ~366 sequential IndexedDB gets on
+  // first load: 183 photos + thumbs + videos + screenshots + tracks
+  // + covers + the profile photo). blobUrl never throws (a missing
+  // blob returns null), so a single Promise.all is safe, and it
+  // preserves each list's order. The profile photo joins the same
+  // batch instead of awaiting on its own first.
+  const [photoUrl, photos, videos, gameScreenshots, tracks] = await Promise.all([
+    profileRow?.photoBlobKey ? blobUrl(ctx, profileRow.photoBlobKey) : Promise.resolve(null),
+    Promise.all(
+      photoRows.map(async (p) => ({
+        id: p.id,
+        carKey: p.carKey,
+        url: (await blobUrl(ctx, p.blobKey)) ?? "",
+        thumbUrl: p.thumbBlobKey ? await blobUrl(ctx, p.thumbBlobKey) : null,
+        contentType: p.contentType,
+        position: p.position,
+        createdAt: p.createdAt.toISOString(),
+      })),
+    ),
+    Promise.all(
+      videoRows.map(async (v) => ({
+        id: v.id,
+        carKey: v.carKey,
+        name: v.name,
+        url: (await blobUrl(ctx, v.blobKey)) ?? "",
+        contentType: v.contentType,
+        createdAt: v.createdAt.toISOString(),
+      })),
+    ),
+    // Game gallery screenshots live in their own table and are mapped
+    // here like photos — but they are NOT photos: nothing in this file
+    // ever counts them toward stats.photoCount, points, or a car's
+    // verified state (only photoRows do that, above).
+    Promise.all(
+      gameScreenshotRows.map(async (s) => ({
+        id: s.id,
+        game: s.game,
+        url: (await blobUrl(ctx, s.blobKey)) ?? "",
+        thumbUrl: s.thumbBlobKey ? await blobUrl(ctx, s.thumbBlobKey) : null,
+        contentType: s.contentType,
+        createdAt: s.createdAt.toISOString(),
+      })),
+    ),
+    Promise.all(
+      trackRows.map(async (t) => ({
+        id: t.id,
+        name: t.name,
+        url: (await blobUrl(ctx, t.blobKey)) ?? "",
+        contentType: t.contentType,
+        coverUrl: t.coverBlobKey ? await blobUrl(ctx, t.coverBlobKey) : null,
+        coverContentType: t.coverContentType,
+        position: t.position,
+        createdAt: t.createdAt.toISOString(),
+      })),
+    ),
+  ]);
   const verifiedCarKeys = new Set<string>();
-  for (const p of photoRows) {
-    const url = await blobUrl(ctx, p.blobKey);
-    if (url && p.carKey) verifiedCarKeys.add(p.carKey);
-    photos.push({
-      id: p.id,
-      carKey: p.carKey,
-      url: url ?? "",
-      thumbUrl: p.thumbBlobKey ? await blobUrl(ctx, p.thumbBlobKey) : null,
-      contentType: p.contentType,
-      position: p.position,
-      createdAt: p.createdAt.toISOString(),
-    });
-  }
-  const videos = [];
-  for (const v of videoRows) {
-    videos.push({
-      id: v.id,
-      carKey: v.carKey,
-      name: v.name,
-      url: (await blobUrl(ctx, v.blobKey)) ?? "",
-      contentType: v.contentType,
-      createdAt: v.createdAt.toISOString(),
-    });
-  }
-  // Game gallery screenshots live in their own table and are mapped
-  // here like photos — but they are NOT photos: nothing in this file
-  // ever counts them toward stats.photoCount, points, or a car's
-  // verified state (only photoRows do that, above).
-  const gameScreenshots = [];
-  for (const s of gameScreenshotRows) {
-    gameScreenshots.push({
-      id: s.id,
-      game: s.game,
-      url: (await blobUrl(ctx, s.blobKey)) ?? "",
-      thumbUrl: s.thumbBlobKey ? await blobUrl(ctx, s.thumbBlobKey) : null,
-      contentType: s.contentType,
-      createdAt: s.createdAt.toISOString(),
-    });
-  }
-  const tracks = [];
-  for (const t of trackRows) {
-    tracks.push({
-      id: t.id,
-      name: t.name,
-      url: (await blobUrl(ctx, t.blobKey)) ?? "",
-      contentType: t.contentType,
-      coverUrl: t.coverBlobKey ? await blobUrl(ctx, t.coverBlobKey) : null,
-      coverContentType: t.coverContentType,
-      position: t.position,
-      createdAt: t.createdAt.toISOString(),
-    });
+  for (const p of photos) {
+    if (p.url && p.carKey) verifiedCarKeys.add(p.carKey);
   }
 
   return {
@@ -1531,6 +1545,13 @@ const importBackupResponse = z.object({
   chatRestored: z.number(),
   screenshotsRestored: z.number(),
   skippedScreenshots: z.number(),
+  // Overhaul backup gaps (v85, finding 6): profile, hunt checklist,
+  // videos, and the points log.
+  profileRestored: z.boolean(),
+  checklistRestored: z.number(),
+  videosRestored: z.number(),
+  skippedVideos: z.number(),
+  pointsLogRestored: z.number(),
 });
 
 type ImportBackupResponse = z.infer<typeof importBackupResponse>;
@@ -1554,6 +1575,11 @@ function importFail(error: string): ImportBackupResponse {
     chatRestored: 0,
     screenshotsRestored: 0,
     skippedScreenshots: 0,
+    profileRestored: false,
+    checklistRestored: 0,
+    videosRestored: 0,
+    skippedVideos: 0,
+    pointsLogRestored: 0,
   };
 }
 
@@ -1877,6 +1903,133 @@ async function runBackupImport(
     }
   }
 
+  // Overhaul backup gaps (v85): profile, hunt checklist, and the
+  // points log — three of the four sections v83 missed (videos follow
+  // the game-screenshots block below, next to the other blob-embedding
+  // import). Each one merges like the rest of this import: nothing is
+  // ever deleted, and a section that is absent or malformed is skipped.
+  let profileRestored = false;
+  let checklistRestored = 0;
+  let pointsLogRestored = 0;
+
+  // Profile: a single user-owned row, so the backup's text replaces
+  // what's here field by field — but only fields the backup actually
+  // filled in, so an empty backup profile never wipes a real name. The
+  // photo is a data URI under `profile.photo`, embedded by the client
+  // the same way photos are; it lands only when this book has no
+  // profile photo yet, so a restore never deletes the photo already
+  // here. Length caps match setProfile / setProfilePhoto.
+  if (isRecord(data.profile)) {
+    const name = typeof data.profile.name === "string" ? data.profile.name.slice(0, 80) : "";
+    const bio = typeof data.profile.bio === "string" ? data.profile.bio.slice(0, 500) : "";
+    const favorite = typeof data.profile.favorite === "string" ? data.profile.favorite.slice(0, 120) : "";
+    const prevProfile = (await db.select().from(schema.profile).limit(1))[0];
+    const photo = typeof data.profile.photo === "string" ? data.profile.photo : "";
+    const photoMatch = photo.match(/^data:(image\/(?:jpeg|png|webp|gif));base64,([A-Za-z0-9+/=]+)$/);
+    let photoBlobKey: string | null = null;
+    let photoContentType: string | null = null;
+    if (photoMatch && (photoMatch[2] ?? "").length <= 14_000_000 && !prevProfile?.photoBlobKey) {
+      try {
+        photoBlobKey = `profile/photo-import-${Date.now()}-${Math.floor(Math.random() * 1_000_000)}`;
+        await ctx.blobs.put(photoBlobKey, Buffer.from(photoMatch[2] ?? "", "base64"), {
+          contentType: photoMatch[1] ?? "image/jpeg",
+        });
+        photoContentType = photoMatch[1] ?? "image/jpeg";
+      } catch {
+        photoBlobKey = null;
+        photoContentType = null;
+      }
+    }
+    if (name || bio || favorite || photoBlobKey) {
+      await db
+        .insert(schema.profile)
+        .values({
+          id: 1,
+          name: name || prevProfile?.name || "",
+          bio: bio || prevProfile?.bio || "",
+          favorite: favorite || prevProfile?.favorite || "",
+          ...(photoBlobKey ? { photoBlobKey, photoContentType } : {}),
+        })
+        .onConflictDoUpdate({
+          target: schema.profile.id,
+          set: {
+            ...(name ? { name } : {}),
+            ...(bio ? { bio } : {}),
+            ...(favorite ? { favorite } : {}),
+            ...(photoBlobKey ? { photoBlobKey, photoContentType } : {}),
+          },
+        });
+      profileRestored = true;
+    }
+  }
+
+  // Hunt checklist: one row per (month, day, item). Upserted like
+  // plan days — a row the backup does not list is left alone, so
+  // pre-existing checks survive a restore that omits them. Bounds
+  // match setChecklistItem (idx 0–5, the fixed six-item list).
+  if (Array.isArray(data.checklist)) {
+    for (const entry of data.checklist) {
+      if (!isRecord(entry)) continue;
+      const month = typeof entry.month === "string" ? entry.month : "";
+      const day = typeof entry.day === "number" ? entry.day : Number.NaN;
+      const idx = typeof entry.idx === "number" ? entry.idx : Number.NaN;
+      if (
+        !/^\d{4}-\d{2}$/.test(month) ||
+        !Number.isInteger(day) || day < 1 || day > 31 ||
+        !Number.isInteger(idx) || idx < 0 || idx > 5
+      ) {
+        continue;
+      }
+      const checked = entry.checked === true;
+      await db
+        .insert(schema.huntChecklist)
+        .values({ month, day, idx, checked: checked ? 1 : 0 })
+        .onConflictDoUpdate({
+          target: [schema.huntChecklist.month, schema.huntChecklist.day, schema.huntChecklist.idx],
+          set: { checked: checked ? 1 : 0 },
+        });
+      checklistRestored += 1;
+    }
+  }
+
+  // Points log: the full earn/spend history, so lifetime and the
+  // spendable balance come back exactly — v83 left the log out and a
+  // fresh restore could come back slightly low. Deduped on the whole
+  // row, so re-importing the same backup adds nothing. Two kinds are
+  // never imported as log rows: `shop` spends (the shop section below
+  // re-records them from the purchase list, exactly as v83 did —
+  // importing them too would double the spend) and `seed` rows when
+  // this book already has one (the seed is one retroactive row; a
+  // second copy would inflate lifetime). This runs BEFORE the shop
+  // section, so its ensurePointsSeeded sees the restored log and does
+  // not seed a second starting total.
+  if (Array.isArray(data.pointsLog)) {
+    const knownKinds = new Set(["seed", "car", "copy", "th", "sth", "photo", "target", "daily", "shop"]);
+    const existingLog = await db.select().from(schema.pointsLog);
+    const seenLog = new Set(
+      existingLog.map((r) => [r.kind, r.label, r.points, r.carKey ?? "", r.createdAt.toISOString()].join("\n")),
+    );
+    let hasSeed = existingLog.some((r) => r.kind === "seed");
+    for (const entry of data.pointsLog) {
+      if (!isRecord(entry)) continue;
+      const kind = typeof entry.kind === "string" ? entry.kind : "";
+      const label = typeof entry.label === "string" ? entry.label : "";
+      const points = typeof entry.points === "number" && Number.isFinite(entry.points) ? Math.floor(entry.points) : Number.NaN;
+      if (!knownKinds.has(kind) || Number.isNaN(points)) continue;
+      if (kind === "shop") continue;
+      if (kind === "seed" && hasSeed) continue;
+      const carKey = typeof entry.carKey === "string" ? entry.carKey : null;
+      const at = typeof entry.createdAt === "string" ? new Date(entry.createdAt) : null;
+      if (!at || Number.isNaN(at.getTime())) continue;
+      const key = [kind, label, points, carKey ?? "", at.toISOString()].join("\n");
+      if (seenLog.has(key)) continue;
+      seenLog.add(key);
+      await db.insert(schema.pointsLog).values({ kind, label, points, carKey, createdAt: at });
+      if (kind === "seed") hasSeed = true;
+      pointsLogRestored += 1;
+    }
+  }
+
   // Local-first backup (v83): the sections the one-tap full backup adds.
   // Each one merges like the rest of this import — nothing is ever
   // deleted, and a section that is absent or malformed is skipped.
@@ -2037,6 +2190,95 @@ async function runBackupImport(
     }
   }
 
+  // Videos (v85): the bytes ride under `vids` as data URIs embedded
+  // by the client from each video's URL — the same pattern as photos
+  // under `imgs` (the server has no blob-read call, so it cannot embed
+  // video bytes itself; the `videos` inventory in the export is only
+  // the list). Entries may also arrive under `videos` in the same
+  // embedded shape; inventory entries with no `img` are the export's
+  // list, not bytes, and are ignored rather than counted as skipped.
+  // Same rules as photos: a video/* data URI, the addVideo size cap
+  // (80 MB of base64), dedup by stored size per car, unknown car keys
+  // skipped. A video with no car key restores unattached.
+  let videosRestored = 0;
+  let skippedVideos = 0;
+  if (Array.isArray(data.vids) || Array.isArray(data.videos)) {
+    const candidates: unknown[] = [
+      ...(Array.isArray(data.vids) ? data.vids : []),
+      ...(Array.isArray(data.videos) ? data.videos : []),
+    ];
+    const existingVideos = await db.select().from(schema.videos);
+    const videoSizesByCar = new Map<string, number[]>();
+    for (const row of existingVideos) {
+      try {
+        const head = await ctx.blobs.head(row.blobKey);
+        if (head) {
+          const list = videoSizesByCar.get(row.carKey ?? "") ?? [];
+          list.push(head.sizeBytes);
+          videoSizesByCar.set(row.carKey ?? "", list);
+        }
+      } catch {
+        // A blob that no longer resolves is not a match.
+      }
+    }
+    const seenVideoPayloads = new Set<string>();
+    for (const entry of candidates) {
+      if (!isRecord(entry)) {
+        skippedVideos += 1;
+        continue;
+      }
+      // No `img`: an inventory entry from the export, not bytes.
+      if (typeof entry.img !== "string") continue;
+      const carKey = entry.carKey === null || typeof entry.carKey === "string" ? entry.carKey : undefined;
+      if (carKey === undefined || (carKey !== null && !known.has(carKey))) {
+        skippedVideos += 1;
+        continue;
+      }
+      const name = typeof entry.name === "string" ? entry.name.slice(0, 120) : "";
+      const m = entry.img.match(/^data:(video\/[^;]+);base64,([A-Za-z0-9+/=]+)$/);
+      if (!m || (m[2] ?? "").length > 80_000_000) {
+        skippedVideos += 1;
+        continue;
+      }
+      const b64 = m[2] ?? "";
+      const payloadKey = `${carKey ?? ""}:${b64}`;
+      if (seenVideoPayloads.has(payloadKey)) {
+        skippedVideos += 1;
+        continue;
+      }
+      seenVideoPayloads.add(payloadKey);
+      let bytes: Buffer;
+      try {
+        bytes = Buffer.from(b64, "base64");
+      } catch {
+        skippedVideos += 1;
+        continue;
+      }
+      const sizes = videoSizesByCar.get(carKey ?? "") ?? [];
+      if (sizes.includes(bytes.byteLength)) {
+        skippedVideos += 1;
+        continue;
+      }
+      try {
+        const blobKey = `videos/import-${Date.now()}-${Math.floor(Math.random() * 1_000_000)}`;
+        await ctx.blobs.put(blobKey, bytes, { contentType: m[1] ?? "video/mp4" });
+        const at = typeof entry.createdAt === "string" ? new Date(entry.createdAt) : null;
+        await db.insert(schema.videos).values({
+          carKey,
+          blobKey,
+          name,
+          contentType: m[1] ?? "video/mp4",
+          ...(at && !Number.isNaN(at.getTime()) ? { createdAt: at } : {}),
+        });
+        sizes.push(bytes.byteLength);
+        videoSizesByCar.set(carKey ?? "", sizes);
+        videosRestored += 1;
+      } catch {
+        skippedVideos += 1;
+      }
+    }
+  }
+
   ctx.invalidateQueries();
   return {
     ok: true,
@@ -2056,6 +2298,11 @@ async function runBackupImport(
     chatRestored,
     screenshotsRestored,
     skippedScreenshots,
+    profileRestored,
+    checklistRestored,
+    videosRestored,
+    skippedVideos,
+    pointsLogRestored,
   };
 }
 
@@ -3295,7 +3542,7 @@ export const Actions = {
     handler: async (ctx) => {
       requireOwner(ctx);
       const db: Db = ctx.db<typeof schema>();
-      const [stateRows, customs, targetRows, dayRows, planRows, pledgeRows, visitRows, metaRows, shopRows, chatRows] = await Promise.all([
+      const [stateRows, customs, targetRows, dayRows, planRows, pledgeRows, visitRows, metaRows, shopRows, chatRows, profileRows, checklistRows, videoRows, pointsLogRows] = await Promise.all([
         db.select().from(schema.carState),
         db.select().from(schema.customCars),
         db.select().from(schema.targets).orderBy(asc(schema.targets.createdAt)),
@@ -3306,6 +3553,10 @@ export const Actions = {
         db.select().from(schema.meta),
         db.select().from(schema.shopPurchases),
         db.select().from(schema.chatMessages).orderBy(asc(schema.chatMessages.id)),
+        db.select().from(schema.profile),
+        db.select().from(schema.huntChecklist),
+        db.select().from(schema.videos).orderBy(desc(schema.videos.createdAt)),
+        db.select().from(schema.pointsLog).orderBy(asc(schema.pointsLog.id)),
       ]);
       const own: Record<string, boolean> = {};
       const fav: Record<string, boolean> = {};
@@ -3351,6 +3602,7 @@ export const Actions = {
       const rankingsRow = metaRows.find((r) => r.key === "rankings");
       const equippedTitle = metaRows.find((r) => r.key === "equipped_title")?.value ?? "";
       const equippedFrame = metaRows.find((r) => r.key === "equipped_frame")?.value ?? "";
+      const profileRow = profileRows[0];
       const backup = {
         own,
         fav,
@@ -3386,6 +3638,42 @@ export const Actions = {
           content: r.content,
           carKey: r.carKey,
           bot: r.bot,
+          createdAt: r.createdAt.toISOString(),
+        })),
+        // Overhaul backup gaps (v85): the four sections v83 missed.
+        // Profile text rides here; the profile photo's bytes ride the
+        // same way photos do — the client embeds them as a data URI
+        // under `profile.photo` (the server has no blob-read call, so
+        // it cannot embed bytes itself). Same for videos: the `videos`
+        // inventory below lists every video, and the bytes ride under
+        // `vids` as data URIs embedded by the client from each video's
+        // URL, following the `imgs` photo pattern. The GitHub settings
+        // key (hw-gh-settings, holds a token) lives in client
+        // localStorage, is allowlisted OUT of the settings snapshot,
+        // and is never selected here — no token ever enters a backup.
+        profile: {
+          name: profileRow?.name ?? "",
+          bio: profileRow?.bio ?? "",
+          favorite: profileRow?.favorite ?? "",
+          photoContentType: profileRow?.photoContentType ?? null,
+        },
+        checklist: checklistRows.map((r) => ({
+          month: r.month,
+          day: r.day,
+          idx: r.idx,
+          checked: r.checked === 1,
+        })),
+        videos: videoRows.map((r) => ({
+          carKey: r.carKey,
+          name: r.name,
+          contentType: r.contentType,
+          createdAt: r.createdAt.toISOString(),
+        })),
+        pointsLog: pointsLogRows.map((r) => ({
+          kind: r.kind,
+          label: r.label,
+          points: r.points,
+          carKey: r.carKey,
           createdAt: r.createdAt.toISOString(),
         })),
       };

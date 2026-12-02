@@ -2,7 +2,10 @@
 // database), so a 5,000-song library never slows the collection down.
 import { useSyncExternalStore } from "react";
 import type { LibTrack } from "./native";
-import { M3U_SEED } from "./m3uSeed";
+// No static import of ./m3uSeed here (v85): the seed is 455 KB / 2,524
+// songs and is only needed once, the first time the store seeds, so it
+// is loaded with a dynamic import inside seedM3uPlaylists() below and
+// ships as its own chunk instead of in the main bundle.
 import { normalizeMusicDump, type MusicDump } from "../local-first-backup";
 
 export interface DzInfo {
@@ -165,6 +168,10 @@ async function seedM3uPlaylists(): Promise<void> {
   try {
     const done = await kvGet<string>("m3uSeeded");
     if (done === M3U_SEED_VERSION) return;
+    // Dynamic import (v85): the seed chunk loads only when seeding is
+    // actually due — on every later load the flag above returns first
+    // and this line never runs, so the 455 KB never downloads again.
+    const { M3U_SEED } = await import("./m3uSeed");
     const have = new Set(snap.playlists.map((p) => p.name.trim().toLowerCase()));
     const fresh: Playlist[] = [];
     for (const seed of M3U_SEED) {

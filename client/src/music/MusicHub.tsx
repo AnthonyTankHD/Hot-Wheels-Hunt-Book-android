@@ -36,7 +36,12 @@ class Boundary extends Component<{ fallback: ReactNode; children: ReactNode }, {
 }
 
 /** Falls back to the saved-songs player if the new screen ever crashes. */
-export function MusicHub(props: { renderClassic: () => ReactNode; onToast: (m: string) => void }) {
+export function MusicHub(props: {
+  renderClassic: () => ReactNode;
+  onToast: (m: string) => void;
+  /** Confirm dialog (v85, same shape as everywhere in App.tsx). Optional only so a render site that does not pass one still works — then the delete runs at once, as before. */
+  onConfirm?: (c: { title: string; body: string; label: string; run: () => Promise<unknown> | void }) => void;
+}) {
   return (
     <Boundary fallback={props.renderClassic()}>
       <Hub {...props} />
@@ -80,7 +85,12 @@ function ago(ms: number): string {
 }
 const stripPreview = (t: DzTrack): DzTrack => ({ ...t, preview: undefined });
 
-function Hub(props: { renderClassic: () => ReactNode; onToast: (m: string) => void }) {
+function Hub(props: {
+  renderClassic: () => ReactNode;
+  onToast: (m: string) => void;
+  /** Confirm dialog (v85, same shape as everywhere in App.tsx). Optional only so a render site that does not pass one still works — then the delete runs at once, as before. */
+  onConfirm?: (c: { title: string; body: string; label: string; run: () => Promise<unknown> | void }) => void;
+}) {
   const snap = useMusicStore();
   // v78: only the key of the song in front — the full player state
   // ticks 4 times a second while a song plays, and subscribing to it
@@ -358,6 +368,29 @@ function Hub(props: { renderClassic: () => ReactNode; onToast: (m: string) => vo
     const pl: Playlist = { id: newId(), name: n, createdAt: Date.now(), items: [] };
     setPlaylists([...snap.playlists, pl]);
     return pl;
+  };
+  // Deleting a playlist (v85): one mis-tap used to wipe it at once, so
+  // it now asks first through the app's onConfirm dialog, exactly like
+  // deleting a photo/video. The deletion itself runs ONLY inside the
+  // confirm's run() — cancelling keeps the playlist. Without an
+  // onConfirm prop (no render site does that today) it deletes at once,
+  // as before.
+  const deletePlaylist = (pl: Playlist) => {
+    const runDelete = () => {
+      setPlaylists(snap.playlists.filter((p) => p.id !== pl.id));
+      setDetail(null);
+      toast("Playlist deleted");
+    };
+    if (props.onConfirm) {
+      props.onConfirm({
+        title: "Delete this playlist?",
+        body: `Delete "${pl.name}" (${pl.items.length} ${pl.items.length === 1 ? "song" : "songs"})? This can't be undone.`,
+        label: "Delete playlist",
+        run: runDelete,
+      });
+    } else {
+      runDelete();
+    }
   };
   // Rows for an open playlist, with each row's playlist item index
   // alongside it (the Play button and the row taps need the real index,
@@ -700,7 +733,7 @@ function Hub(props: { renderClassic: () => ReactNode; onToast: (m: string) => vo
           <button type="button" className="hw-btn hw-btn-alt px-4 py-2 text-sm font-bold" onClick={() => exportPlaylist(openPlaylist)} disabled={openPlaylist.items.length === 0}>Export .m3u</button>
         </div>
         <RowList rows={rows} currentKey={currentKey} onPlayAt={playDetailAt} empty={<p className="mut mt-3">{plQuery.trim() && hasM3u ? "No songs match that search." : "No songs yet. Use a song's menu to add it here."}</p>} />
-        <button type="button" className="hw-btn hw-btn-alt mt-4 px-4 py-2 text-sm font-bold" onClick={() => { setPlaylists(snap.playlists.filter((p) => p.id !== openPlaylist.id)); setDetail(null); toast("Playlist deleted"); }}>
+        <button type="button" className="hw-btn hw-btn-alt mt-4 px-4 py-2 text-sm font-bold" onClick={() => deletePlaylist(openPlaylist)}>
           Delete this playlist
         </button>
       </>

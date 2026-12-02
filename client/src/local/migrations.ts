@@ -14,4 +14,5 @@ export const MIGRATIONS: readonly string[] = [
   "CREATE TABLE `catalog_overrides` (\n\t`car_key` text PRIMARY KEY NOT NULL,\n\t`tags` text DEFAULT '' NOT NULL,\n\t`details` text DEFAULT '' NOT NULL,\n\t`updated_at` integer NOT NULL\n);\n",
   "ALTER TABLE `car_state` ADD COLUMN `is_chase` integer DEFAULT 0 NOT NULL;\nALTER TABLE `car_state` ADD COLUMN `is_super_chase` integer DEFAULT 0 NOT NULL;\nALTER TABLE `car_state` ADD COLUMN `is_scavenger` integer DEFAULT 0 NOT NULL;\n",
   "CREATE TABLE game_screenshots (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  game TEXT NOT NULL DEFAULT '',\n  blob_key TEXT NOT NULL,\n  content_type TEXT NOT NULL,\n  thumb_blob_key TEXT,\n  thumb_content_type TEXT,\n  created_at INTEGER NOT NULL\n);\n",
+  "CREATE INDEX `photos_car_key_position_idx` ON `photos` (`car_key`, `position`);\n--> statement-breakpoint\nCREATE INDEX `videos_car_key_idx` ON `videos` (`car_key`);\n--> statement-breakpoint\nCREATE INDEX `links_car_key_idx` ON `links` (`car_key`);\n--> statement-breakpoint\nCREATE INDEX `targets_month_text_idx` ON `targets` (`month`, `text`);\n",
 ];

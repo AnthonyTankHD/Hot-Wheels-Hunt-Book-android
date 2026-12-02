@@ -198,12 +198,15 @@ console.log("source wiring: server export + import");
 console.log("source wiring: client backup + restore + fencing");
 {
   const app = read(["client", "src", "App.tsx"]);
-  check("download builds gameShots from the gallery screenshots", has(app, "parsed.gameShots = gameShots") && has(app, "for (const shot of orderedShots)"));
+  check("download builds gameShots from the gallery screenshots (batched parallel fetch, v85)",
+    has(app, "parsed.gameShots = gameShots") && has(app, "fetchInBatches(orderedShots, 8,"));
   check("download gathers the music store, TCG deck, and settings", has(app, "await dumpMusicStore()") && has(app, "parsed.tcg = loadTcgDeck()") && has(app, "parsed.settings = readSettingsSnapshot()"));
   check("download toast reports screenshots too", has(app, "game screenshots") && has(app, "Full backup downloaded"));
   check("restore checks the file before anything is written", has(app, "Check the file first, before anything is restored") && has(app, "JSON.parse(text.trim())"));
   check("restore applies the client-side sections after the server import", has(app, "restoreLocalSections(parsed)") && has(app, "restoreMusicStore(root.music)") && has(app, "restoreTcgDeck(root.tcg)"));
   check("restore result reports the new sections", has(app, "res.rankingsRestored") && has(app, "res.shopRestored") && has(app, "res.chatRestored") && has(app, "res.screenshotsRestored"));
+  check("restore result reports the v85 sections (profile, checklist, videos, points log)",
+    has(app, "res.profileRestored") && has(app, "res.checklistRestored") && has(app, "res.videosRestored") && has(app, "res.pointsLogRestored") && has(app, "res.skippedVideos"));
   check("backup copy says the full backup covers everything, no account", has(app, "in one file you own, no account needed"));
   check("restore copy says the file is checked and nothing is deleted", has(app, "The file is checked before anything is restored") && has(app, "never deletes anything"));
   check("Home chat blurb fences Chat Rooms as the online part", has(app, "Chat Rooms is the one part of the app that needs the internet and an account"));
@@ -215,7 +218,7 @@ console.log("source wiring: client backup + restore + fencing");
   const tcg = read(["client", "src", "tcg", "tcgStore.ts"]);
   check("TCG store has restore", has(tcg, "restoreTcgDeck"));
   const stamp = read(["client", "src", "build-stamp.ts"]);
-  check("stamp is v84-2026-12-02-game-gallery-layout-fix", has(stamp, '"v84-2026-12-02-game-gallery-layout-fix"'));
+  check("stamp is v85-2026-12-02-overhaul", has(stamp, '"v85-2026-12-02-overhaul"'));
   check("shell stays 7 (no native change)", /SHELL_VERSION = 7/.test(stamp));
   const plan = read(["DATA-PLAN.md"]);
   check("DATA-PLAN has a v83 section", has(plan, "## Local-first backup") && has(plan, "v83"));

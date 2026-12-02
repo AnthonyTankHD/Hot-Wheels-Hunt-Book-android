@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent, ReactNode, SyntheticEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SafeAreaTopScrim } from "./sdk-client";
@@ -6,16 +6,31 @@ import { fileToBase64, bytesToBase64 } from "./sdk-client";
 import { api, type ApiResponse } from "./api";
 import { AhwImportPanel } from "./AhwImportPanel";
 import { ScanVerifyView, saveScannedPhoto } from "./ScanVerify";
-import {
-  flushCashableQueue,
-  notePhotoHash,
-  reportCashableEarn,
-  reportOwnedForCar,
-  sha256Hex,
-} from "./cashable/cashable";
-import { ManagerView } from "./ManagerView";
+import { notePhotoHash, sha256Hex } from "./cashable/cashable-hash";
+// v85: cashable reporting pulls in Firebase, so it loads on demand — the
+// ledger module is dynamically imported at the call sites below and
+// Firebase stays out of the main bundle. Fire-and-forget, never throws,
+// same as before.
+function loadCashable() {
+  return import("./cashable/cashable");
+}
 import { SheetPortal } from "./sheet-portal";
-import { RecognitionView, RecognitionWarningDialog } from "./recognition/RecognitionView";
+// v85: heavy tabs load on demand, not on cold open — Chat Rooms pulls
+// Firebase, MusicHub pulls the music store + player, Manager and the
+// Recognition view pull their own flows. Nothing on the Home/Collection
+// critical path is lazy. RecognitionWarningDialog lives in the same
+// module as RecognitionView, so it lazy-loads from the same chunk; it
+// only renders after a photo is picked, so its Suspense fallback is
+// null (the chunk loads from local files before the dialog is needed).
+const ChatRoomsView = lazy(() => import("./chat/ChatRooms").then((m) => ({ default: m.ChatRoomsView })));
+const ManagerView = lazy(() => import("./ManagerView").then((m) => ({ default: m.ManagerView })));
+const RecognitionView = lazy(() =>
+  import("./recognition/RecognitionView").then((m) => ({ default: m.RecognitionView })),
+);
+const RecognitionWarningDialog = lazy(() =>
+  import("./recognition/RecognitionView").then((m) => ({ default: m.RecognitionWarningDialog })),
+);
+const MusicHub = lazy(() => import("./music/MusicHub").then((m) => ({ default: m.MusicHub })));
 import { checkPhoto } from "./recognition/model";
 import {
   addHonorable,
@@ -30,8 +45,6 @@ import {
   type Rankings,
 } from "./rankings";
 import { GithubUpdatePanel } from "./GithubUpdatePanel";
-import { ChatRoomsView } from "./chat/ChatRooms";
-import { MusicHub } from "./music/MusicHub";
 import { MiniPlayer } from "./music/MiniPlayer";
 import { ensureAudioTap, isAudioTapRunning, suspendAudioTap } from "./music/audioTap";
 import { hwLog } from "./music/debuglog";
@@ -530,6 +543,16 @@ function tagsToOpts(tags: string) {
   };
 }
 
+// v85: loading line for the lazy tabs — the same plain blue/flame
+// "Loading…" the app already shows while the book loads, no new design.
+function TabLoading() {
+  return (
+    <main className="px-4 py-16 text-center">
+      <p className="text-2xl font-semibold text-white">Loading…</p>
+    </main>
+  );
+}
+
 export function App() {
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<Tab>("home");
@@ -666,7 +689,9 @@ export function App() {
       visit.mutate();
       // Cashable points (Phase 1): retry any earn reports that were
       // queued while offline or signed out.
-      void flushCashableQueue();
+      void loadCashable()
+        .then((m) => m.flushCashableQueue())
+        .catch(() => undefined);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -721,7 +746,9 @@ export function App() {
       // awards +10 once per car and enforces the caps — this call never
       // blocks the save or changes local points.
       if (vars.owned === true && !wasOwned) {
-        void reportOwnedForCar(vars.carKey, snap?.photos);
+        void loadCashable()
+          .then((m) => m.reportOwnedForCar(vars.carKey, snap?.photos))
+          .catch(() => undefined);
       }
     },
   });
@@ -1032,10 +1059,13 @@ export function App() {
         )}
         {tab === "music" && (
           Capacitor.isNativePlatform() ? (
-            <MusicHub
-              onToast={setToast}
-              renderClassic={() => <MusicView data={data} onToast={setToast} onRefresh={refresh} onConfirm={setConfirm} />}
-            />
+            <Suspense fallback={<TabLoading />}>
+              <MusicHub
+                onToast={setToast}
+                onConfirm={setConfirm}
+                renderClassic={() => <MusicView data={data} onToast={setToast} onRefresh={refresh} onConfirm={setConfirm} />}
+              />
+            </Suspense>
           ) : (
             <MusicView data={data} onToast={setToast} onRefresh={refresh} onConfirm={setConfirm} />
           )
@@ -1043,23 +1073,33 @@ export function App() {
         {tab === "videos" && (
           <VideoFeedView data={data} byKey={derived.byKey} onToast={setToast} onRefresh={refresh} onConfirm={setConfirm} />
         )}
-        {tab === "chat" && <ChatRoomsView />}
-        {tab === "manager" && (
-          <ManagerView
-            data={data}
-            all={derived.all}
-            stateMap={derived.stateMap}
-            photosByCar={derived.photosByCar}
-            month={thisMonth()}
-            onNavigate={navigate}
-            onOpenCar={openCar}
-            onVerifyOwn={(car) => setManagerVerify({ car, kind: "own" })}
-            onVerifyTh={(car) => setManagerVerify({ car, kind: "th" })}
-            onToast={setToast}
-            onRefresh={refresh}
-          />
+        {tab === "chat" && (
+          <Suspense fallback={<TabLoading />}>
+            <ChatRoomsView />
+          </Suspense>
         )}
-        {tab === "recognition" && <RecognitionView onToast={setToast} onRefresh={refresh} />}
+        {tab === "manager" && (
+          <Suspense fallback={<TabLoading />}>
+            <ManagerView
+              data={data}
+              all={derived.all}
+              stateMap={derived.stateMap}
+              photosByCar={derived.photosByCar}
+              month={thisMonth()}
+              onNavigate={navigate}
+              onOpenCar={openCar}
+              onVerifyOwn={(car) => setManagerVerify({ car, kind: "own" })}
+              onVerifyTh={(car) => setManagerVerify({ car, kind: "th" })}
+              onToast={setToast}
+              onRefresh={refresh}
+            />
+          </Suspense>
+        )}
+        {tab === "recognition" && (
+          <Suspense fallback={<TabLoading />}>
+            <RecognitionView onToast={setToast} onRefresh={refresh} />
+          </Suspense>
+        )}
         {tab === "rewards" && (
           <RewardsView data={data} onToast={setToast} onRefresh={refresh} />
         )}
@@ -2880,6 +2920,10 @@ function CarsView(props: {
   onRefresh: () => void;
 }) {
   const [query, setQuery] = useState("");
+  // v85: the search filters on a deferred value, so typing stays instant
+  // while the (up to 5,716-car) filter + variant grouping + sort run a
+  // beat behind the keystroke — same pattern Music search already uses.
+  const deferredQuery = useDeferredValue(query);
   const filter = props.filter;
   const setFilter = props.onFilterChange;
   const [limit, setLimit] = useState(60);
@@ -2962,7 +3006,7 @@ function CarsView(props: {
   );
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = deferredQuery.trim().toLowerCase();
     return props.all.filter((c) => {
       if (q && !carSearchHaystackCached(c).includes(q)) return false;
       if (targetsOnly && !targetKeys.keys.has(c.k) && !targetKeys.names.has(c.n)) return false;
@@ -2982,7 +3026,7 @@ function CarsView(props: {
       if (filter === "C" && rarityFilter === "scavenger") return Boolean(st?.isScavenger);
       return true;
     });
-  }, [props.all, props.stateMap, query, filter, rarityFilter, targetsOnly, targetKeys]);
+  }, [props.all, props.stateMap, deferredQuery, filter, rarityFilter, targetsOnly, targetKeys]);
 
   // Variant groups within the cars currently on show: cars whose names
   // differ only by a model year, a bracketed note, or a sequel numeral
@@ -3073,14 +3117,12 @@ function CarsView(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [filtered, groupInfo],
   );
-  const azFiltered = useMemo(
-    () => [...filtered].sort(compareAz),
-    // compareAz reads groupInfo, which is a memo over `filtered`.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [filtered, groupInfo],
-  );
   const jumpToLetter = (letter: string) => {
-    const idx = azFiltered.findIndex((c) => displayInitial(c) === letter);
+    // v85: the A–Z order for the jump reuses `ordered` when the list is
+    // already A–Z, and sorts on the spot only when a letter is tapped —
+    // the old second A–Z memo re-sorted the whole list on every render.
+    const az = sort === "az" ? ordered : [...filtered].sort(compareAz);
+    const idx = az.findIndex((c) => displayInitial(c) === letter);
     if (idx < 0) return;
     if (sort !== "az") setSort("az");
     // The list pages in 60s, so a later letter's header may not be
@@ -3898,7 +3940,10 @@ function PhotoVerifyDialog(props: {
       // to the server ledger (once per car, enforced server-side). The
       // owned earn, if this was an own-mark, reports through the
       // setCar hook using the hash noted above.
-      if (photoHash) reportCashableEarn("car_photo", car.k, photoHash);
+      if (photoHash)
+        void loadCashable()
+          .then((m) => m.reportCashableEarn("car_photo", car.k, photoHash))
+          .catch(() => undefined);
       // Both steps earn points (photo +5, the mark itself, and +25
       // more when this car was a hunt target) — the toast carries the
       // combined total so the reward is visible in this flow too.
@@ -3957,7 +4002,10 @@ function PhotoVerifyDialog(props: {
       });
       // Cashable points (Phase 1): first photo on this car, same as
       // a picked photo.
-      if (photoHash) reportCashableEarn("car_photo", car.k, photoHash);
+      if (photoHash)
+        void loadCashable()
+          .then((m) => m.reportCashableEarn("car_photo", car.k, photoHash))
+          .catch(() => undefined);
       props.onToast(verifiedToast(earned, leveled, levelName));
       props.onClose();
     } catch {
@@ -4025,16 +4073,18 @@ function PhotoVerifyDialog(props: {
         <p className="mut mt-3 text-center">If you cancel the photo picker, nothing is marked.</p>
       </div>
       {photoWarn && (
-        <RecognitionWarningDialog
-          flagged={1}
-          total={1}
-          onCancel={() => setPhotoWarn(null)}
-          onAddAnyway={() => {
-            const f = photoWarn.file;
-            setPhotoWarn(null);
-            void savePickedPhoto(f);
-          }}
-        />
+        <Suspense fallback={null}>
+          <RecognitionWarningDialog
+            flagged={1}
+            total={1}
+            onCancel={() => setPhotoWarn(null)}
+            onAddAnyway={() => {
+              const f = photoWarn.file;
+              setPhotoWarn(null);
+              void savePickedPhoto(f);
+            }}
+          />
+        </Suspense>
       )}
     </div>
     </SheetPortal>
@@ -4121,7 +4171,9 @@ function CarSheet(props: {
     // (not through the setCar mutation), so a car becoming owned
     // reports here. `owned` is the pre-save flag from props.
     if (args.owned === true && !owned) {
-      void reportOwnedForCar(car.k, props.photos);
+      void loadCashable()
+        .then((m) => m.reportOwnedForCar(car.k, props.photos))
+        .catch(() => undefined);
     }
     props.onRefresh();
     return res;
@@ -4182,7 +4234,9 @@ function CarSheet(props: {
         // it up (with the same hash) when the car is marked owned.
         if (photoHash && owned) {
           notePhotoHash(car.k, photoHash);
-          reportCashableEarn("car_photo", car.k, photoHash);
+          void loadCashable()
+            .then((m) => m.reportCashableEarn("car_photo", car.k, photoHash))
+            .catch(() => undefined);
         }
       }
       // New photos append at the end of the list; show the last one
@@ -4659,16 +4713,18 @@ function CarSheet(props: {
         />
       )}
       {photoWarn && (
-        <RecognitionWarningDialog
-          flagged={photoWarn.flagged}
-          total={photoWarn.files.length}
-          onCancel={() => setPhotoWarn(null)}
-          onAddAnyway={() => {
-            const f = photoWarn.files;
-            setPhotoWarn(null);
-            void savePhotos(f);
-          }}
-        />
+        <Suspense fallback={null}>
+          <RecognitionWarningDialog
+            flagged={photoWarn.flagged}
+            total={photoWarn.files.length}
+            onCancel={() => setPhotoWarn(null)}
+            onAddAnyway={() => {
+              const f = photoWarn.files;
+              setPhotoWarn(null);
+              void savePhotos(f);
+            }}
+          />
+        </Suspense>
       )}
     </div>
     </SheetPortal>
@@ -5598,6 +5654,10 @@ function GalleryView(props: {
   const [shotFilter, setShotFilter] = useState("all");
   // Which game's cars are shown in Cars in games: "all" or "1" | "2" | "R".
   const [gameFilter, setGameFilter] = useState("all");
+  // v85: gallery search — narrows the photo groups by car name, same
+  // search-box style as the Cars list. Photos with no car attached
+  // have no name to match, so they are hidden while searching.
+  const [galleryQuery, setGalleryQuery] = useState("");
 
   // Gallery layout + tile size, persisted server-side with the rest of
   // the app data (see updateGallerySettings) so the gallery reopens
@@ -5741,6 +5801,14 @@ function GalleryView(props: {
   const carsWithPhotos = photoGroups.filter((g) => g.car).length;
   const unattachedCount = photoGroups.find((g) => !g.car)?.photos.length ?? 0;
 
+  // v85: gallery search filters the groups by car name
+  // (case-insensitive substring); no query shows every group as before.
+  const visibleGroups = useMemo(() => {
+    const q = galleryQuery.trim().toLowerCase();
+    if (!q) return photoGroups;
+    return photoGroups.filter((g) => g.car && g.car.n.toLowerCase().includes(q));
+  }, [photoGroups, galleryQuery]);
+
   // The three gallery layouts, shared by the Collection section and the
   // Cars in games half of the Game gallery — same cards, same controls,
   // just a different set of groups. Deleting a photo from Cars in games
@@ -5850,6 +5918,29 @@ function GalleryView(props: {
           {unattachedCount > 0 ? ` · ${unattachedCount} without a car` : ""}. Tap a photo or car name to open the car.
         </p>
         {data.photos.length > 0 && (
+          <label className="relative mt-2 block">
+            <span className="sr-only">Search gallery by car name</span>
+            <input
+              type="text"
+              value={galleryQuery}
+              onChange={(e) => setGalleryQuery(e.target.value)}
+              placeholder="Search by car name…"
+              aria-label="Search gallery by car name"
+              className="w-full rounded-[10px] border border-[var(--border)] bg-[var(--surface-2)] px-4 py-2.5 pr-11 text-base outline-none focus:border-[var(--accent)]"
+            />
+            {galleryQuery && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setGalleryQuery("")}
+                className="absolute top-1/2 right-2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-[var(--surface)] text-lg font-bold text-[var(--dim)]"
+              >
+                ×
+              </button>
+            )}
+          </label>
+        )}
+        {data.photos.length > 0 && (
           <div className="gallery-controls">
             <div className="gallery-switch" role="group" aria-label="Gallery layout">
               {(
@@ -5895,8 +5986,10 @@ function GalleryView(props: {
           <p className="mut mt-2">
             No photos yet. Add one from a car&apos;s sheet to prove a find, or add a general photo here.
           </p>
+        ) : visibleGroups.length === 0 ? (
+          <p className="mut mt-2">No photos match “{galleryQuery}”.</p>
         ) : (
-          renderPhotoGroups(photoGroups)
+          renderPhotoGroups(visibleGroups)
         )}
           </>
         ) : (
@@ -5922,7 +6015,7 @@ function GalleryView(props: {
       </section>
 
       <section aria-label="Videos" className="pn">
-        <div className="flex items-baseline justify-between">
+        <div className="gallery-head-row">
           <h2 className="hw-h2">Videos ({data.videos.length})</h2>
           <label className="hw-btn hw-btn-alt cursor-pointer px-4 py-2 text-sm font-bold">
             {videoBusy ? "Adding…" : "Add video"}
@@ -6023,16 +6116,18 @@ function GalleryView(props: {
         </form>
       </section>
       {photoWarn && (
-        <RecognitionWarningDialog
-          flagged={1}
-          total={1}
-          onCancel={() => setPhotoWarn(null)}
-          onAddAnyway={() => {
-            const f = photoWarn.file;
-            setPhotoWarn(null);
-            void saveGalleryPhoto(f);
-          }}
-        />
+        <Suspense fallback={null}>
+          <RecognitionWarningDialog
+            flagged={1}
+            total={1}
+            onCancel={() => setPhotoWarn(null)}
+            onAddAnyway={() => {
+              const f = photoWarn.file;
+              setPhotoWarn(null);
+              void saveGalleryPhoto(f);
+            }}
+          />
+        </Suspense>
       )}
     </div>
   );
@@ -7973,6 +8068,50 @@ function downloadFile(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
+// v85: fetch a list in parallel batches of 8, keeping the input order in
+// the results — the old backup loop fetched one photo at a time. `fn`
+// returns null for an item to skip (missing file / failed fetch); the
+// caller counts those. Pure helper, extracted for tests.
+async function fetchInBatches<T, R>(items: readonly T[], size: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = [];
+  for (let i = 0; i < items.length; i += size) {
+    out.push(...(await Promise.all(items.slice(i, i + size).map(fn))));
+  }
+  return out;
+}
+
+// v85: build the backup file text without one giant blocking
+// JSON.stringify — stringify section by section (and the big photo
+// section car by car), yielding to the UI between chunks. The output is
+// byte-identical to JSON.stringify(parsed): same sections, same order,
+// same field names — only the speed changes. Pure helper, extracted
+// for tests.
+async function buildBackupJsonText(parsed: Record<string, unknown>): Promise<string> {
+  const parts: string[] = ["{"];
+  const keys = Object.keys(parsed);
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i]!;
+    const value = parsed[key];
+    if (key === "imgs" && value !== null && typeof value === "object") {
+      const imgs = value as Record<string, string[]>;
+      const carKeys = Object.keys(imgs);
+      parts.push(`${JSON.stringify(key)}:{`);
+      for (let j = 0; j < carKeys.length; j++) {
+        const ck = carKeys[j]!;
+        parts.push(`${JSON.stringify(ck)}:${JSON.stringify(imgs[ck])}${j < carKeys.length - 1 ? "," : ""}`);
+        if (j % 16 === 15) await new Promise((r) => setTimeout(r, 0));
+      }
+      parts.push("}");
+    } else {
+      parts.push(`${JSON.stringify(key)}:${JSON.stringify(value)}`);
+    }
+    if (i < keys.length - 1) parts.push(",");
+    if (i % 4 === 3) await new Promise((r) => setTimeout(r, 0));
+  }
+  parts.push("}");
+  return parts.join("");
+}
+
 function backupFileStamp(date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -9287,11 +9426,23 @@ function ProfileView(props: {
     if (res.shopRestored > 0) extras.push(`${res.shopRestored} shop ${res.shopRestored === 1 ? "item" : "items"}`);
     if (res.chatRestored > 0) extras.push(`${res.chatRestored} chat ${res.chatRestored === 1 ? "message" : "messages"}`);
     if (res.screenshotsRestored > 0) extras.push(`${res.screenshotsRestored} game ${res.screenshotsRestored === 1 ? "screenshot" : "screenshots"}`);
+    // v85 backup sections (Worker B): profile, hunt checklist, videos,
+    // points log — same pattern as the rows above.
+    if (res.profileRestored) extras.push("profile");
+    if (res.checklistRestored > 0) extras.push(`${res.checklistRestored} checklist ${res.checklistRestored === 1 ? "item" : "items"}`);
+    if (res.videosRestored > 0) extras.push(`${res.videosRestored} ${res.videosRestored === 1 ? "video" : "videos"}`);
+    if (res.pointsLogRestored > 0) extras.push(`${res.pointsLogRestored} points-log ${res.pointsLogRestored === 1 ? "entry" : "entries"}`);
     extras.push(...local.restored);
-    const skippedNote =
-      res.skippedScreenshots > 0
-        ? ` (${res.skippedScreenshots} game ${res.skippedScreenshots === 1 ? "screenshot" : "screenshots"} skipped — too large or not in the backup)`
-        : "";
+    const skippedParts: string[] = [];
+    if (res.skippedScreenshots > 0) {
+      skippedParts.push(
+        `${res.skippedScreenshots} game ${res.skippedScreenshots === 1 ? "screenshot" : "screenshots"} skipped — too large or not in the backup`,
+      );
+    }
+    if (res.skippedVideos > 0) {
+      skippedParts.push(`${res.skippedVideos} ${res.skippedVideos === 1 ? "video" : "videos"} skipped`);
+    }
+    const skippedNote = skippedParts.length > 0 ? ` (${skippedParts.join(", ")})` : "";
     const localNote = local.notes.length > 0 ? ` Note: ${local.notes.join("; ")}.` : "";
     setImportResult(
       `Restored: ${res.owned} owned, ${res.th} Treasure Hunts, ${res.custom} custom cars, ${res.targets} targets, ${res.planMonths} planner months, ${res.photos} photos${res.skippedPhotos > 0 ? ` (${res.skippedPhotos} photos skipped — too large or not in the backup)` : ""}, ${res.visits} visit days${extras.length > 0 ? `, ${extras.join(", ")}` : ""}${skippedNote}.${localNote}`,
@@ -9398,22 +9549,29 @@ function ProfileView(props: {
       let included = 0;
       let skipped = 0;
       const orderedPhotos = [...data.photos].sort((a, b) => a.position - b.position || a.id - b.id);
-      for (const photo of orderedPhotos) {
-        if (!photo.url || !photo.carKey) {
-          skipped += 1;
-          continue;
-        }
+      // v85: photos fetch in parallel batches of 8 instead of one at a
+      // time; results keep the photo order, so each car's images stay
+      // in the same order as before.
+      const photoResults = await fetchInBatches(orderedPhotos, 8, async (photo) => {
+        if (!photo.url || !photo.carKey) return null;
         try {
           const resp = await fetch(photo.url);
           if (!resp.ok) throw new Error("Photo could not be read");
           const bytes = new Uint8Array(await resp.arrayBuffer());
-          const list = imgs[photo.carKey] ?? [];
-          list.push(`data:${photo.contentType};base64,${bytesToBase64(bytes)}`);
-          imgs[photo.carKey] = list;
-          included += 1;
+          return { carKey: photo.carKey, uri: `data:${photo.contentType};base64,${bytesToBase64(bytes)}` };
         } catch {
-          skipped += 1;
+          return null;
         }
+      });
+      for (const r of photoResults) {
+        if (!r) {
+          skipped += 1;
+          continue;
+        }
+        const list = imgs[r.carKey] ?? [];
+        list.push(r.uri);
+        imgs[r.carKey] = list;
+        included += 1;
       }
       parsed.imgs = imgs;
       // Game gallery screenshots (v83): same data-URI embedding as
@@ -9422,25 +9580,77 @@ function ProfileView(props: {
       const gameShots: { game: string; img: string; createdAt: string }[] = [];
       let skippedShots = 0;
       const orderedShots = [...data.gameScreenshots].sort((a, b) => a.id - b.id);
-      for (const shot of orderedShots) {
-        if (!shot.url) {
-          skippedShots += 1;
-          continue;
-        }
+      // v85: same batched parallel fetch as the photos above.
+      const shotResults = await fetchInBatches(orderedShots, 8, async (shot) => {
+        if (!shot.url) return null;
         try {
           const resp = await fetch(shot.url);
           if (!resp.ok) throw new Error("Screenshot could not be read");
           const bytes = new Uint8Array(await resp.arrayBuffer());
-          gameShots.push({
+          return {
             game: shot.game ?? "",
             img: `data:${shot.contentType};base64,${bytesToBase64(bytes)}`,
             createdAt: shot.createdAt,
-          });
+          };
         } catch {
-          skippedShots += 1;
+          return null;
         }
+      });
+      for (const r of shotResults) {
+        if (!r) {
+          skippedShots += 1;
+          continue;
+        }
+        gameShots.push(r);
       }
       if (gameShots.length > 0) parsed.gameShots = gameShots;
+      // Profile photo + videos (v85, Worker B backup sections): the
+      // server export carries the profile text and the video inventory
+      // but no bytes for either (no blob-read call), so the client
+      // embeds them here, mirroring the photo pattern above — the
+      // import reads `profile.photo` and `vids` (same embedded shape).
+      if (data.profile.photoUrl) {
+        try {
+          const resp = await fetch(data.profile.photoUrl);
+          if (resp.ok) {
+            const bytes = new Uint8Array(await resp.arrayBuffer());
+            const profileSection = parsed.profile as Record<string, unknown> | undefined;
+            const contentType =
+              typeof profileSection?.photoContentType === "string" ? profileSection.photoContentType : "image/jpeg";
+            if (profileSection) profileSection.photo = `data:${contentType};base64,${bytesToBase64(bytes)}`;
+          }
+        } catch {
+          // The profile photo stays out; the rest still downloads.
+        }
+      }
+      const vids: { carKey: string | null; name: string; img: string; createdAt: string }[] = [];
+      let skippedVids = 0;
+      const orderedVideos = [...data.videos].sort((a, b) => a.id - b.id);
+      // v85: same batched parallel fetch as the photos above.
+      const vidResults = await fetchInBatches(orderedVideos, 8, async (video) => {
+        if (!video.url) return null;
+        try {
+          const resp = await fetch(video.url);
+          if (!resp.ok) throw new Error("Video could not be read");
+          const bytes = new Uint8Array(await resp.arrayBuffer());
+          return {
+            carKey: video.carKey,
+            name: video.name,
+            img: `data:${video.contentType};base64,${bytesToBase64(bytes)}`,
+            createdAt: video.createdAt,
+          };
+        } catch {
+          return null;
+        }
+      });
+      for (const r of vidResults) {
+        if (!r) {
+          skippedVids += 1;
+          continue;
+        }
+        vids.push(r);
+      }
+      if (vids.length > 0) parsed.vids = vids;
       // Music, TCG deck, settings (v83): the client-side stores the
       // server cannot see — gathered here so the one file covers
       // everything on the phone. A store that cannot be read is left
@@ -9461,8 +9671,12 @@ function ProfileView(props: {
       } catch {
         // Same.
       }
+      // v85: chunked string assembly instead of one giant blocking
+      // JSON.stringify — same file structure, same section order, same
+      // field names, byte-identical output.
+      const backupText = await buildBackupJsonText(parsed);
       downloadFile(
-        new Blob([JSON.stringify(parsed)], { type: "application/json" }),
+        new Blob([backupText], { type: "application/json" }),
         `hunt-book-backup-${backupFileStamp()}.json`,
       );
       const photoPart = skipped === 0 ? `${included} photos` : `${included} of ${orderedPhotos.length} photos`;
@@ -9472,7 +9686,13 @@ function ProfileView(props: {
           : skippedShots === 0
             ? `, ${gameShots.length} game screenshots`
             : `, ${gameShots.length} of ${orderedShots.length} game screenshots`;
-      props.onToast(`Full backup downloaded — ${photoPart}${shotPart}`);
+      const vidPart =
+        orderedVideos.length === 0
+          ? ""
+          : skippedVids === 0
+            ? `, ${vids.length} ${vids.length === 1 ? "video" : "videos"}`
+            : `, ${vids.length} of ${orderedVideos.length} videos`;
+      props.onToast(`Full backup downloaded — ${photoPart}${shotPart}${vidPart}`);
     } catch {
       props.onToast("Full backup download failed — try again.");
     } finally {

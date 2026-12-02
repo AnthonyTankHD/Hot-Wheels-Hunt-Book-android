@@ -12,7 +12,10 @@ const manifest = new Set(shipManifest());
 const EXTS = [".tsx", ".ts", ".js", ".mjs", ".jsx", ".cjs", ".css", ".json", ".png", ".jpg", ".jpeg", ".mp3", ".htm", ".html", ".bin", ".wasm"];
 
 function resolveInManifest(fromFile, spec) {
-  const base = resolve(dirname(fromFile), spec);
+  // Test-harness imports carry a query string (e.g. store.ts?harness=seed-first);
+  // the shipped file is the path before the query, so strip it (and any fragment).
+  const clean = spec.split("?")[0].split("#")[0];
+  const base = resolve(dirname(fromFile), clean);
   const rel = base.slice(ROOT.length + 1);
   const candidates = [rel];
   for (const ext of EXTS) candidates.push(rel + ext);

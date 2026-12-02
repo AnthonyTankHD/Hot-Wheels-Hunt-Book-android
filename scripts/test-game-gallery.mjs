@@ -140,7 +140,7 @@ console.log("server wiring: table + migration");
   check("journal lists migration 0014", journal.entries.some((e) => e.tag === "0014_add_game_screenshots"));
   const migrations = read(["client", "src", "local", "migrations.ts"]);
   const migrationEntries = migrations.split("\n").filter((l) => l.startsWith('  "')).length;
-  check("migrations.ts regenerated with 14 entries incl. game_screenshots", migrationEntries === 14 && has(migrations, "game_screenshots"));
+  check("migrations.ts regenerated with 15 entries incl. game_screenshots", migrationEntries === 15 && has(migrations, "game_screenshots"));
 }
 
 // --- server wiring: actions + state ----------------------------------------
@@ -193,7 +193,7 @@ console.log("client wiring: styles + stamp");
   check("screenshot grid styles exist", has(css, ".game-shots") && has(css, ".game-shot {") && has(css, ".game-shot-chip"));
   check("retag select + delete styles exist", has(css, ".game-shot-select") && has(css, ".game-shot-delete"));
   const stamp = read(["client", "src", "build-stamp.ts"]);
-  check("stamp is v84-2026-12-02-game-gallery-layout-fix", has(stamp, '"v84-2026-12-02-game-gallery-layout-fix"'));
+  check("stamp is v85-2026-12-02-overhaul", has(stamp, '"v85-2026-12-02-overhaul"'));
   check("shell stays 7 (no native change)", /SHELL_VERSION = 7/.test(stamp));
   const plan = read(["DATA-PLAN.md"]);
   check("DATA-PLAN has a v82 section", has(plan, "## Game gallery") && has(plan, "v82"));

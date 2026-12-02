@@ -41,6 +41,8 @@ export interface PlayerState {
   nowOpen: boolean;
   preview: boolean; // current song is a 30-second Deezer preview
   bgPlay: boolean; // keep playing when the app is minimized
+  /** The native keep-alive service is running right now (v85): true only while backgrounded + playing + bg-play on. */
+  keepAlive: boolean;
 }
 
 function readBgPref(): boolean {
@@ -76,6 +78,7 @@ let state: PlayerState = {
   nowOpen: false,
   preview: false,
   bgPlay: readBgPref(),
+  keepAlive: false,
 };
 const listeners = new Set<() => void>();
 function set(patch: Partial<PlayerState>) {
@@ -143,6 +146,7 @@ function ensureAudio(): HTMLAudioElement {
   a.setAttribute("data-keep-playing", state.bgPlay ? "true" : "false");
   document.body.appendChild(a); // in the page, so the app-wide "pause everything" rule reaches it
   installLifecycleLog();
+  installVisibilitySync();
   // Every pause is logged with who asked for it, so a song that stops by
   // itself can be traced (Full player > Log).
   const rawPause = a.pause.bind(a);
@@ -178,7 +182,9 @@ function ensureAudio(): HTMLAudioElement {
     if (!asked && !a.ended) {
       set({ error: "Paused by Android (see Log in the full player)." });
     }
-    void setBackgroundPlaying(false);
+    // Paused means nothing to keep alive — the native service stops
+    // with the music (v85: it only ever runs while playing).
+    setNativeKeepAlive(false);
   });
   a.addEventListener("playing", () => set({ loading: false, error: "" }));
   a.addEventListener("waiting", () => set({ loading: true }));
@@ -416,7 +422,7 @@ export function stopAll() {
   set({ queue: [], index: -1, playing: false, loading: false, position: 0, duration: 0, error: "", nowOpen: false, preview: false });
   // The notification goes away with the music (v81).
   clearNowPlaying(realMediaSession());
-  void setBackgroundPlaying(false);
+  setNativeKeepAlive(false);
 }
 export function openNow(open: boolean) {
   set({ nowOpen: open });
@@ -442,7 +448,10 @@ export function setSleep(minutes: number | null) {
 // the system renders the art + title + artist + transport controls from
 // the metadata below, in the notification shade and on the lock screen.
 // No native code — the native keep-alive notification (title/artist +
-// buttons, no art) still runs alongside it for background playback.
+// buttons, no art) is the background-only one: it runs ONLY while the
+// app is actually backgrounded (v85), so in the foreground there is
+// just the one Media Session notification, and in the background the
+// native service is what keeps the audio alive.
 function setupMediaSession() {
   installMediaHandlers(realMediaSession(), { toggle, prev, next, seek });
 }
@@ -455,19 +464,66 @@ export function getOrder(): number[] {
 
 // ---- keep playing when the app is minimized ----
 let askedNotif = false;
+// Whether the native keep-alive service was last asked to run, and for
+// which song — so a repeated sync for the same song does not re-start
+// the service, and a track change while backgrounded updates its
+// title/artist instead of leaving the old song on the notification.
+let nativeKeepAlive = false;
+let keepAliveTitle = "";
+let keepAliveArtist = "";
+
+/**
+ * The native keep-alive service runs only when ALL four hold (v85):
+ * bg-play is on, a song is in front, it is actually playing, and the
+ * app is actually backgrounded (document.hidden). In the foreground
+ * the Media Session notification (v81, with art) is the only one, so
+ * there is no duplicate; in the background the native service is what
+ * keeps the audio alive, so it MUST be running there.
+ */
+export function shouldRunKeepAlive(bgPlay: boolean, hasSong: boolean, playing: boolean, hidden: boolean): boolean {
+  return bgPlay && hasSong && playing && hidden;
+}
+
+/** Starts/stops the native service, tracking the state in PlayerState.keepAlive so it is observable (Diagnostics, tests). */
+function setNativeKeepAlive(on: boolean, title = "", artist = ""): void {
+  if (on === nativeKeepAlive && (!on || (title === keepAliveTitle && artist === keepAliveArtist))) return;
+  nativeKeepAlive = on;
+  keepAliveTitle = on ? title : "";
+  keepAliveArtist = on ? artist : "";
+  set({ keepAlive: on });
+  void setBackgroundPlaying(on, title, artist);
+}
+
 function syncBackground() {
   if (!audio) return;
   audio.setAttribute("data-keep-playing", state.bgPlay ? "true" : "false");
   const item = state.queue[state.index];
-  if (state.bgPlay && item) {
+  const hidden = typeof document !== "undefined" && document.hidden;
+  if (shouldRunKeepAlive(state.bgPlay, !!item, !audio.paused, hidden)) {
     if (!askedNotif) {
       askedNotif = true;
       void askNotifications();
     }
-    void setBackgroundPlaying(true, item.title, item.artist);
+    setNativeKeepAlive(true, item!.title, item!.artist);
   } else {
-    void setBackgroundPlaying(false);
+    setNativeKeepAlive(false);
   }
+}
+
+// The visibility flip is what starts/stops the native service (v85):
+// foreground -> background starts it when a song is playing (that is
+// what keeps audio alive out of sight), background -> foreground stops
+// it, leaving only the Media Session notification. App.tsx's own
+// pauseAllMedia net leaves the music element playing when bg-play is
+// on, so by the time this fires the audio is still going and the
+// service has something to keep alive. pagehide covers the unload
+// case, where the page is going away for good.
+let visibilityInstalled = false;
+function installVisibilitySync() {
+  if (visibilityInstalled || typeof document === "undefined") return;
+  visibilityInstalled = true;
+  document.addEventListener("visibilitychange", () => syncBackground());
+  window.addEventListener("pagehide", () => syncBackground());
 }
 export function setBackgroundPref(on: boolean) {
   try {

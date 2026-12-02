@@ -35,6 +35,11 @@
 // (client/dist-android); it skips cleanly without either.
 // Exits non-zero if any check fails.
 //
+// v85 extension: the Videos header in the same GalleryView used the old
+// non-wrapping row (audit finding 10) — it now uses .gallery-head-row
+// too, checked in the source wiring below; the live render already
+// measures it, since the Videos section renders inside the gallery tab.
+//
 //   bun scripts/test-game-gallery-layout.mjs
 
 import { spawn, execSync } from "node:child_process";
@@ -84,6 +89,12 @@ console.log("source wiring");
     has(app, 'aria-label="Game for the next screenshot"') && has(app, '"Add screenshot"'),
   );
   check("section switch + sub-view switch untouched", has(app, 'aria-label="Gallery section"') && has(app, 'aria-label="Game gallery view"'));
+  // v85 (audit finding 10): the Videos header in the same view used the
+  // old non-wrapping row — same fix, same class. The live render below
+  // already covers it: the Videos section renders inside the gallery
+  // tab, so the viewport-wide checks measure its header row too.
+  check("Videos header uses .gallery-head-row (v85)",
+    /gallery-head-row">\s*<h2[^>]*>Videos \(/.test(app));
 }
 
 // --- live render check: no horizontal overflow at phone width --------------
@@ -297,7 +308,7 @@ const builtIndex = at("client", "dist-android", "index.html");
 console.log("stamp + docs");
 {
   const stamp = read(["client", "src", "build-stamp.ts"]);
-  check("stamp is v84-2026-12-02-game-gallery-layout-fix", has(stamp, '"v84-2026-12-02-game-gallery-layout-fix"'));
+  check("stamp is v85-2026-12-02-overhaul", has(stamp, '"v85-2026-12-02-overhaul"'));
   check("shell stays 7 (no native change)", /SHELL_VERSION = 7/.test(stamp));
   const plan = read(["DATA-PLAN.md"]);
   check("DATA-PLAN has a v84 section", has(plan, "## Game gallery layout — header row overflow on phones") && has(plan, "v84"));
