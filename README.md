@@ -1,30 +1,126 @@
 # Hot Wheels Hunt Book — Android
 
-The Android version of the Hot Wheels Hunt Book: your whole collection, hunts, music, and now online Chat Rooms, in one app on your phone.
+**Your whole Hot Wheels collection, in your pocket. Hunt it. Log it. Show it off.**
 
-## What it does
-
-- **Collection** — 5,188-car catalog. Mark cars owned, Treasure Hunt / Super Treasure Hunt, add photos, track duplicates and notes. Your data lives on your phone (IndexedDB), so back it up — uninstalling the app deletes it.
-- **Chat Rooms** — sign up with an email + password and talk to other collectors in the app. Preset rooms: General, Trading, Show Off, Treasure Hunts — plus anyone can create their own room. Powered by Firebase (Auth + Firestore). The Firebase config lives in `client/src/chat/firebase-config.ts`; the Firestore rules are in `firestore.rules`.
-- **Music Hub** — scans the music on your phone (songs, albums, artists, playlists) and plays it in the app, with background playback. Deezer search, charts, and 30-second previews, plus cover art matched to your songs.
-- **Import castings** — scan allhotwheels.com from Settings and add new castings to the book (about 1.5 seconds per page, pause and resume whenever).
-- **Games** — complete rosters for Hot Wheels Unleashed, Unleashed 2 Turbocharged, and Infinite Rush, including DLC.
-- **Updates** — Settings → Check GitHub for updates. Every cloud build publishes a release here, and the app can pull the new version itself.
+A Hot Wheels collection tracker for Android — MIT licensed, open source. Built for
+collector Anthony Tankersley from his own original Hunt Book app, and now it belongs
+to every collector who wants it. Your data lives on your phone, not on somebody's
+server. The only thing that ever touches the internet is the chat — everything else
+is yours.
 
 ## Get the app
 
-1. Go to **Actions** → **Build Android APK** → **Run workflow**.
-2. When it finishes, download the **hot-wheels-hunt-book-apk** artifact, unzip it, and install `app-debug.apk` on your phone.
-3. It is a debug build, so Android will ask about installing from unknown sources — that is normal. It installs over the previous version; do not uninstall first or you will lose your on-device data.
+No Play Store, no account, no fuss. Grab the latest APK from
+[Releases](https://github.com/AnthonyTankHD/Hot-Wheels-Hunt-Book-android/releases),
+install it on your phone, and you're in. New versions install right over the old
+one and keep everything — your cars, your photos, your points. The app can also
+check for updates itself: **Settings → Check GitHub for updates.**
 
-## Build it yourself
+Current version: **v85** — the big overhaul. The app opens faster (main bundle
+2.24 MB → 473 KB), search keeps up with your typing, and the backup finally
+covers everything.
 
-The ZIP at the repo root is the whole project. The workflow unzips it, installs dependencies with Bun, builds the web app, prepares the Capacitor Android project, and builds the debug APK with Gradle. To build locally you need Bun, Node 22, JDK 21, and the Android SDK (platform 36, build-tools 36.0.0).
+## The fun guide
 
-## Make it yours (no code)
+### The Collection — this is the whole point
 
-The `customize/` folder: `app.json` (name, ID, colors), `icon.png`, `my-cars.csv` (your extra cars), `cars.csv` (full list), `lists.json` (tags and filters). Run `scripts/apply-customize.mjs` to apply changes.
+- **5,572-car catalog.** Mark cars owned, flag Treasure Hunts and Super
+  Treasure Hunts, add photos of your actual castings, track duplicates, and
+  leave notes for yourself.
+- **Disney Pixar Cars are in here too** — all 360 of them, with their real
+  rarity: Chase, Super Chase, and Scavenger Hunt. (Disney never had Treasure
+  Hunts. If somebody tells you otherwise, they're wrong.)
+- **Photo rule: no photo, no owned.** You mark a car owned, you prove it with
+  a photo of the real casting. That's the rule and the app holds you to it.
+- **Hunt targets and a budget.** Tell the app what you're hunting and what
+  you're allowed to spend, and it'll keep score.
 
-## Current build
+### The Recognition Bot — it knows
 
-v60-2026-11-14-chat-rooms-live — Chat Rooms with live Firebase backend.
+Snap a photo of a car and the Bot checks it's the real die-cast, not a
+screenshot from a game. Try to slip a game screenshot past it and it'll hit
+you with: **"Bruh Nice Try but you need the Real Casting."** It warns, it
+never blocks — but it knows.
+
+### Games — your cars, on the screen too
+
+Full rosters for **Hot Wheels Unleashed, Unleashed 2 Turbocharged, and
+Infinite Rush**, DLC included. The Photo Gallery has a whole Game gallery
+section: your in-game screenshots (tagged by game, zero points, never mixed
+up with your real collection) next to the physical cars that appear in the
+games. Game cars and real cars live side by side, and the app never confuses
+the two.
+
+### My Rankings — the eternal argument
+
+Your Top 10 of all time, fully editable, with honorable mentions and a
+personal favorite slot. Ships with Anthony's list as the default —
+FusionBusta at #1, obviously. Change it to yours. Defend it in the chat.
+
+### Points, badges, streaks, Rewards Shop
+
+Every find earns points — new car, duplicate, Treasure Hunt, photo, hunt
+target, even just showing up. Streaks, badges, levels, and a Rewards Shop
+where points buy titles and frames. The hunt is the game, and the app keeps
+the score.
+
+### Music — your hunt soundtrack
+
+The Music section scans the music **on your phone** and plays it in the app —
+playlists, albums, artists, the works. Import and export your own `.m3u`
+playlists, watch the flame visualizer while it plays, and run it in the
+background with the Beat That themed player.
+
+### Chat Rooms — the only cloud part
+
+Talk to other collectors in **General, Trading, Show Off, and Treasure
+Hunts**, or make your own room. Sign up with an email and password. This is
+the one part that uses the internet — your collection, photos, music, and
+everything else never leaves your phone.
+
+### Backup — one tap, the whole book
+
+**Download everything** builds ONE file with your entire book: collection,
+photos, rankings, shop purchases, titles, chat history with the in-app
+Manager, game screenshots, your whole music store, your deck, and your
+settings. Restore merges it back in and never deletes anything. Back up
+before you uninstall — uninstalling deletes the app's data, and the backup
+is the thing that brings it back.
+
+### Hot Wheels Manager — the helper in your pocket
+
+An offline helper that lives in the app: your counts, your lists, what to
+hunt next, and a little hype when you need it. No account, no connection,
+just answers from your own book.
+
+## The house rules
+
+1. **Only real die-cast cars you own go in the book.** A car you unlocked in
+   a game is not owned. A screenshot is not a photo.
+2. **No photo, no owned.** Same rule for Treasure Hunts and Disney Chase marks.
+3. **Your data is yours.** Local-first, backup in one file, no account needed
+   for anything except chat.
+
+## For builders
+
+The full source is in this repo, right next to the ZIP the releases are built
+from. Stack: Capacitor + React + Drizzle + SQLite (sql.js), built with Bun.
+
+```bash
+bun install
+bun run build:android   # builds the Android client
+```
+
+Releases are built by the **Build Android APK** workflow in this repo, from
+`hot-wheels-hunt-book-android.zip`. The app's own data lives on the device
+(SQLite in IndexedDB); the `data/` directory and the signing keystore are
+part of the tree.
+
+## Origin
+
+Started as Anthony's own single-page Hunt Book HTML app, rebuilt as a Muse
+fullstack app, then set free as open source. The blue/flame look with the
+gold Ultimate Edition layer is the original style, kept on purpose — it
+still looks like his app, because it is.
+
+MIT licensed. Happy hunting.
