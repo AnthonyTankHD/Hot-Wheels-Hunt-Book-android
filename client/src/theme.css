@@ -1,0 +1,3658 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+/* Hunt Book original styling, restored from Anthony's HTML app:
+   Trebuchet MS, blue patterned page, white/dark panels with a red
+   left edge, red italic headings with a flame-gradient underline,
+   glossy red buttons, tiny tag pills, and dark navy car tiles. */
+
+/* Background freeze (maintenance): while the app is not on screen,
+   the app-wide background handler in App.tsx sets
+   data-app-background on <html>, and every CSS animation in the
+   app — the looping flame glow, the premium sheen, the splash —
+   pauses with it, so nothing keeps animating (or burning battery)
+   while Anthony is not using the app. Animations resume on their
+   own when the attribute is removed on return. */
+html[data-app-background] *,
+html[data-app-background] *::before,
+html[data-app-background] *::after {
+  animation-play-state: paused !important;
+}
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 40px;
+  --font-display: "Trebuchet MS", Verdana, system-ui, sans-serif;
+  --font-body: "Trebuchet MS", Verdana, system-ui, sans-serif;
+}
+
+:root {
+  color-scheme: light dark;
+  --bg: #1a7bff;
+  --surface: #ffffff;
+  --surface-2: #eef2fb;
+  --text: #12182b;
+  --dim: #5b6580;
+  --border: #d3daea;
+  --accent: #e0191f;
+  --navy: #14204a;
+  --navy-2: #1f2d55;
+  --yellow: #ffd400;
+  --orange: #f57c00;
+  --green: #2e9d4f;
+  --gold: #a97b06;
+  --gold-hi: #ffe9a3;
+  --gold-soft: #f6c453;
+  --radius: 14px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface-2);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1a7bff;
+    --surface: #16203d;
+    --surface-2: #1f2d55;
+    --text: #eef2ff;
+    --dim: #a3b3da;
+    --border: #2e3d6e;
+    --accent: #ff3b3b;
+    --navy: #0c1226;
+    --navy-2: #16203d;
+    --gold: #f2c94c;
+    --gold-hi: #ffeeb0;
+    --gold-soft: #f6c453;
+  }
+}
+
+/* Explicit Light / dark choice from Backup & Settings: the
+   data-theme attribute on <html> overrides the system setting, so
+   Anthony's choice sticks on reopening. The attribute selectors
+   carry more weight than the plain :root rules above and come after
+   the media block, so "light" wins even on a dark system and
+   "dark" wins even on a light one. No attribute means follow the
+   system, as before. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #1a7bff;
+  --surface: #ffffff;
+  --surface-2: #eef2fb;
+  --text: #12182b;
+  --dim: #5b6580;
+  --border: #d3daea;
+  --accent: #e0191f;
+  --navy: #14204a;
+  --navy-2: #1f2d55;
+  --yellow: #ffd400;
+  --orange: #f57c00;
+  --green: #2e9d4f;
+  --gold: #a97b06;
+  --gold-hi: #ffe9a3;
+  --gold-soft: #f6c453;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1a7bff;
+  --surface: #16203d;
+  --surface-2: #1f2d55;
+  --text: #eef2ff;
+  --dim: #a3b3da;
+  --border: #2e3d6e;
+  --accent: #ff3b3b;
+  --navy: #0c1226;
+  --navy-2: #16203d;
+  --gold: #f2c94c;
+  --gold-hi: #ffeeb0;
+  --gold-soft: #f6c453;
+}
+
+html {
+  background: #1a7bff;
+  scroll-padding-top: env(safe-area-inset-top, 0px);
+}
+
+body {
+  font-family: "Trebuchet MS", Verdana, system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.35;
+  background: #1a7bff;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.font-display {
+  font-family: "Trebuchet MS", Verdana, system-ui, sans-serif;
+}
+
+input, textarea, select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+/* ---- Original panel + heading ---- */
+
+.pn {
+  background: var(--surface);
+  border-radius: 18px 4px 18px 4px;
+  border-left: 4px solid var(--accent);
+  padding: 12px;
+  margin-bottom: 10px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 4px 14px rgb(0 0 0 / 0.22);
+  transition: box-shadow 0.25s ease;
+  /* v80: fill `backwards`, not `both` — a fill-forwards transform
+     animation leaves a permanent identity transform on the element,
+     which traps `position: fixed` descendants (see .view-anim). */
+  animation: fadeUp 0.35s ease backwards;
+}
+
+.hw-h2 {
+  margin: 0 0 8px;
+  font-size: 17px;
+  font-weight: 800;
+  font-style: italic;
+  color: var(--accent);
+  letter-spacing: 0.02em;
+}
+
+.hw-h2::after {
+  content: "";
+  display: block;
+  width: 90px;
+  height: 4px;
+  margin-top: 4px;
+  background: linear-gradient(90deg, var(--accent), var(--orange), var(--yellow));
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+/* Game-filter header in the Cars tab: the game's logo replaces the red
+   text heading. The logo files are transparent PNGs, so no black box
+   shows against the panel in either mode; the two wide Unleashed logos
+   and the taller Infinite Rush logo are sized to the same visual
+   height so none overflows the card on mobile. No .hw-h2 class here,
+   so no red text and no flame underline remains for these filters. */
+.game-logo-header {
+  margin: 0 0 8px;
+  line-height: 0;
+}
+
+.game-logo-header img {
+  display: block;
+  height: auto;
+  max-width: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.3));
+}
+
+.game-logo-header img.logo-wide { width: min(240px, 100%); }
+.game-logo-header img.logo-rush { width: min(170px, 100%); }
+
+/* Caption under a game's logo when its DLC sub-category is open, in
+   the same flame-red italic as the text headings it replaces. */
+.game-dlc-caption {
+  font-size: 17px;
+  font-weight: 800;
+  font-style: italic;
+  color: var(--accent);
+  margin: -2px 0 10px;
+}
+
+.hw-h3 {
+  margin: 12px 0 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--orange);
+}
+
+.big {
+  font-size: 23px;
+  font-weight: 900;
+  font-style: italic;
+  color: var(--accent);
+  line-height: 1.15;
+  margin: 4px 0 10px;
+}
+
+.mut {
+  color: var(--dim);
+  font-size: 13px;
+}
+
+/* ---- Original buttons: glossy red, navy alt, pale ghost ---- */
+
+.hw-btn {
+  border: 0;
+  border-radius: 10px;
+  padding: 10px 14px;
+  background-color: var(--accent);
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.33) 0%, rgb(255 255 255 / 0.07) 49%, rgb(0 0 0 / 0.15) 51%, rgb(255 255 255 / 0.05) 100%);
+  color: #fff;
+  font-weight: 700;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 0.45);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45), 0 2px 4px rgb(0 0 0 / 0.25);
+  transition: transform 0.15s ease, filter 0.2s ease, box-shadow 0.25s ease;
+}
+
+.hw-btn:active { transform: scale(0.94); }
+
+.hw-btn-alt {
+  background-color: var(--navy);
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.22) 0%, rgb(255 255 255 / 0.05) 49%, rgb(0 0 0 / 0.2) 51%, rgb(255 255 255 / 0.04) 100%);
+}
+
+.hw-btn-ghost {
+  background-color: var(--surface-2);
+  background-image: none;
+  color: var(--text);
+  text-shadow: none;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3);
+}
+
+.hw-btn-yellow {
+  background-color: var(--yellow);
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.4) 0%, rgb(255 255 255 / 0.08) 49%, rgb(0 0 0 / 0.12) 51%, rgb(255 255 255 / 0.06) 100%);
+  color: #1a1a1a;
+  text-shadow: none;
+}
+
+/* ---- Original chips + progress bar ---- */
+
+.chip {
+  flex: none;
+  padding: 6px 12px;
+  border-radius: 99px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  transition: transform 0.12s, filter 0.12s;
+}
+
+.chip:active { transform: scale(0.94); }
+
+.chip.on {
+  background: var(--accent);
+  color: #fff;
+}
+
+.bar {
+  height: 12px;
+  border-radius: 9px;
+  background: var(--surface-2);
+  overflow: hidden;
+  margin: 6px 0;
+}
+
+.bar i {
+  display: block;
+  height: 100%;
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.38), rgb(255 255 255 / 0) 55%),
+    linear-gradient(90deg, var(--accent), var(--orange), var(--yellow));
+  transition: width 0.8s cubic-bezier(0.22, 0.9, 0.3, 1);
+}
+
+.stats {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--dim);
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ---- Original tag pills (.pl): tiny, square-ish, fixed colors ---- */
+
+.tag {
+  display: inline-block;
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #fff;
+  border-radius: 6px;
+  padding: 1px 5px;
+  margin: 2px 3px 0 0;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.tag-year { background: #ffd21f; color: #1a1a1a; }
+.tag-u1 { background: #1c5fd6; color: #fff; }
+.tag-u2 { background: #ef6c00; color: #fff; }
+.tag-dlc { background: #7b32b0; color: #fff; }
+.tag-fc { background: #e0191f; color: #fff; }
+.tag-rush { background: #00897b; color: #fff; }
+.tag-custom { background: #2e7d32; color: #fff; }
+.tag-unverified { background: #b45309; color: #fff; }
+.tag-verified { background: #2e7d32; color: #fff; }
+.tag-th { background: var(--orange); color: #fff; }
+.tag-sth { background: #ffd21f; color: #1a1a1a; }
+/* Disney Cars rarity chips (v79): Chase red, Super Chase gold, Scavenger Hunt teal — same style as the TH/STH chips. */
+.tag-chase { background: #c62828; color: #fff; }
+.tag-superchase { background: #ffd21f; color: #1a1a1a; }
+.tag-scavenger { background: #00897b; color: #fff; }
+.tag-variant { background: #0e7490; color: #fff; }
+.tag-fav { background: #d6336c; color: #fff; }
+
+/* ---- Original car tiles: dark navy, square photo, OWN/TH toggles ---- */
+
+.gridv {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (min-width: 520px) {
+  .gridv { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+.tile {
+  color: #f2f5ff;
+  background: #16224d;
+  border-radius: 12px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  transition: transform 0.15s;
+  /* Long car lists (hundreds of tiles after "Show more") only lay
+     out and paint the tiles near the screen; off-screen tiles are
+     skipped until scrolled to. The `auto` intrinsic size remembers
+     each tile's real height after its first render, so the scrollbar
+     stays honest. No visual change. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 240px;
+}
+
+.tile:active { transform: scale(0.97); }
+
+.tile.got { outline: 2px solid #2fb54a; }
+
+.tp {
+  aspect-ratio: 1;
+  border-radius: 8px;
+  background: #0e1738;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.tp img.tile-photo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tp .tile-logo {
+  width: 72%;
+  height: 72%;
+  object-fit: contain;
+  filter: grayscale(1);
+  opacity: 0.4;
+}
+
+/* Placeholder tiles (no photo): the grayscale logo with a small lock
+   centred below it, so the tile reads as a locked/unowned car. The
+   column is sized to the old logo box, so the name, tags and OWN/TH
+   buttons below the photo area do not move. */
+.tile-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 72%;
+  height: 72%;
+  min-height: 0;
+}
+
+.tp .tile-placeholder .tile-logo {
+  width: 100%;
+  height: auto;
+  flex: none;
+}
+
+.tile-lock {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  color: #aab4dd;
+  opacity: 0.6;
+}
+
+.tn {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  font-size: 11px;
+  background: rgb(0 0 0 / 0.65);
+  color: #fff;
+  border-radius: 8px;
+  padding: 1px 6px;
+}
+
+.tt {
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1.2;
+  min-height: 2.4em;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.tg2 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  min-height: 18px;
+}
+
+.tb { display: flex; gap: 6px; }
+
+.tb .tg { flex: 1; text-align: center; }
+
+.tg {
+  padding: 7px 0;
+  text-align: center;
+  border-radius: 10px;
+  font-weight: 800;
+  font-size: 12px;
+  background: #243468;
+  color: #a9b8e6;
+  border: 2px solid #2e3d6e;
+  transition: transform 0.12s, filter 0.12s;
+}
+
+.tg:active { transform: scale(0.94); }
+
+.tg.on.o { background: #2e9d4f; color: #fff; border-color: #2e9d4f; }
+.tg.on.t { background: var(--orange); color: #fff; border-color: var(--orange); }
+
+/* Favorite heart on a car tile: only rendered for owned cars (the
+   Favorites list is drawn from owned cars only), fixed width beside
+   the flexing OWN / TH toggles, pink-red when the car is a favorite. */
+.tb .tg.f { flex: 0 0 38px; }
+
+/* On a Favorites tile the same button is the row's only control (the
+   "❤️ Remove" action), so it stretches instead of staying heart-sized. */
+.tb .tg.f-wide { flex: 1 1 auto; }
+
+.tg.on.f { background: #d6336c; color: #fff; border-color: #d6336c; }
+
+/* Letter headers are jump targets for the A–Z row above the grid:
+   scroll-margin keeps a jumped-to header clear of the sticky page
+   header instead of sliding underneath it. */
+.L {
+  position: sticky;
+  top: calc(env(safe-area-inset-top, 0px) + 62px);
+  scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 70px);
+  background: var(--navy);
+  color: var(--yellow);
+  font-weight: 800;
+  font-style: italic;
+  padding: 3px 10px;
+  border-radius: 8px;
+  margin: 8px 0 4px;
+  z-index: 2;
+  grid-column: 1 / -1;
+}
+
+/* Variant group header in the Cars list (A–Z order): a full-width navy
+   strip naming the main casting whose close variants sit together
+   under it, with the variant count in yellow. Each variant keeps its
+   own tile below the strip; the strip only labels the cluster. In the
+   one-per-row list layout (a flex column) the grid-column rule is
+   ignored and the strip simply spans the row. */
+.VG {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  background: #1d2c5c;
+  border: 1px solid #2e3d6e;
+  color: #f2f5ff;
+  font-weight: 800;
+  font-size: 14px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  margin: 6px 0 2px;
+}
+
+.VG-n {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--yellow);
+}
+
+/* ---- A–Z letter jump row above the car grid ---- */
+
+/* Wrapping row of small navy letter buttons in the panel, using the
+   same navy/yellow as the sticky letter headers they jump to. Letters
+   with no cars in the current filter/search are dimmed and disabled
+   instead of disappearing, so the alphabet stays in place. */
+.letter-jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.letter-jump button {
+  flex: 1 0 28px;
+  min-width: 28px;
+  height: 32px;
+  padding: 0 2px;
+  border: 1px solid #2e3d6e;
+  border-radius: 8px;
+  background: #16224d;
+  color: #f2f5ff;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  transition: transform 0.12s, filter 0.12s;
+}
+
+.letter-jump button:active { transform: scale(0.9); }
+
+.letter-jump button:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+
+/* ---- Header, flames, home stats ---- */
+
+.hdr {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: linear-gradient(180deg, #f7f9ff, #d3dbef 49%, #a9b6d6 51%, #e6ebf9);
+  border: 1px solid #fff;
+  margin: 8px 0;
+  padding: 6px 12px;
+  border-radius: 14px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+}
+
+.hdr img { height: 34px; }
+
+.hdr b {
+  font-size: 15px;
+  color: var(--accent);
+  font-style: italic;
+  letter-spacing: 0.3px;
+  text-shadow: 1px 1px 0 rgb(255 255 255 / 0.5);
+}
+
+.hdr small {
+  margin-left: auto;
+  color: var(--dim);
+  font-weight: 600;
+  text-align: right;
+}
+
+@media (prefers-color-scheme: dark) {
+  .hdr {
+    background: linear-gradient(180deg, #3a4a85, #1d2958 49%, #0e1739 51%, #2a3a70);
+    border-color: #5f72b8;
+  }
+  .hdr b { text-shadow: 1px 1px 0 rgb(0 0 0 / 0.4); }
+  .hdr small { color: #a9b8e6; }
+}
+
+/* Same dark header when the Light / dark setting forces dark mode
+   on a light system (and the light header stays as defined above
+   when it forces light on a dark system). */
+html[data-theme="dark"] .hdr {
+  background: linear-gradient(180deg, #3a4a85, #1d2958 49%, #0e1739 51%, #2a3a70);
+  border-color: #5f72b8;
+}
+html[data-theme="dark"] .hdr b { text-shadow: 1px 1px 0 rgb(0 0 0 / 0.4); }
+html[data-theme="dark"] .hdr small { color: #a9b8e6; }
+
+/* ---- Backup & Download (from the original app's screenshot) ---- */
+
+/* The download buttons in a 2×2 grid, as in the screenshot, plus a
+   full-width phone-copy button below them: the first is the glossy
+   red .hw-btn, the rest the glossy navy .hw-btn-alt. Each button
+   stacks a bold title over a smaller
+   format line, centred, and wraps instead of overflowing its cell
+   on narrow phones. Disabled buttons (while a download is being
+   prepared) dim but keep their text, so the busy state is visible. */
+.backup-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.backup-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 84px;
+  padding: 12px 8px;
+  text-align: center;
+}
+
+.backup-btn:disabled { opacity: 0.6; }
+
+/* The phone-copy button spans both grid columns under the four
+   download buttons, same .hw-btn-alt look, full width. */
+.backup-btn-wide { grid-column: 1 / -1; }
+
+.backup-btn-title {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.backup-btn-sub {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+/* The glossy red button's sub-line is white like its title; the
+   navy buttons keep the same pale sub-line, so all four read the
+   same at a glance. */
+.backup-btn .backup-btn-sub { opacity: 0.92; }
+
+.backup-last {
+  margin: 12px 0 0;
+  color: var(--dim);
+  font-size: 14px;
+}
+
+/* Restore: the orange sub-heading is .hw-h3; the file button spans
+   the panel width like the screenshot's wide navy pill, and the
+   note underneath is the same muted paragraph as the intro. */
+.backup-restore-btn { width: 100%; }
+
+/* Copy / paste backup (text): a native <details> panel in the
+   regular .pn style, so it collapses to one row like the
+   screenshot's strip and opens onto the existing copy/paste and
+   file-restore controls without changing what they do. */
+.backup-details summary {
+  cursor: pointer;
+  list-style: none;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.backup-details summary::-webkit-details-marker { display: none; }
+
+.backup-details summary::before {
+  content: "▶";
+  display: inline-block;
+  margin-right: 8px;
+  font-size: 13px;
+  transition: transform 0.2s;
+}
+
+.backup-details[open ] summary::before { transform: rotate(90deg); }
+
+/* Settings panel: Light / dark and Reset everything sit side by
+   side like the download grid, in the same glossy navy style. */
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.settings-grid .hw-btn {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* App build / update block under the Settings grid: the current
+   build line, a full-width glossy update button (same treatment as
+   the Restore button above it), and the reassurance note. A hairline
+   separates it from the Light/dark + Reset row so the destructive
+   Reset never sits shoulder-to-shoulder with the safe Update. */
+.build-update {
+  margin-top: 14px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.build-update-btn {
+  width: 100%;
+  margin-top: 10px;
+  padding: 12px 16px;
+  font-size: 14px;
+}
+
+/* Per-video downloads: one row per saved video, with the video's
+   name (and its car, when it has one) and a download link. Videos
+   download one file at a time, as the button says — there is no
+   videos zip. */
+.backup-video-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.backup-video-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.backup-video-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.backup-video-name small {
+  display: block;
+  font-weight: 400;
+  color: var(--dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.backup-video-link {
+  flex: none;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.mb {
+  background-color: var(--navy);
+  color: var(--yellow);
+  font-size: 20px;
+  line-height: 1;
+  padding: 6px 11px;
+  border-radius: 9px 3px 9px 3px;
+  border: 0;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 2px 4px rgb(0 0 0 / 0.3);
+}
+
+.flames {
+  height: 22px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 22'%3E%3Cpath d='M0 22C3 12 14 12 18 0 22 8 26 7 30 12 33 5 38 9 40 3 46 12 56 12 60 22Z' fill='%23e0191f'/%3E%3Cpath d='M8 22C10 14 18 14 20 6 24 12 28 12 30 16 34 10 40 14 44 22Z' fill='%23f57c00'/%3E%3Cpath d='M20 22C22 17 27 17 30 11 33 16 37 17 40 22Z' fill='%23ffd400'/%3E%3C/svg%3E") repeat-x bottom / 60px 22px;
+  margin: 0 -2px;
+}
+
+.hring { display: flex; align-items: center; gap: 12px; }
+
+.hstats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.st {
+  background: #16224d;
+  color: #f2f5ff;
+  border-radius: 12px;
+  padding: 8px 4px;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.15;
+}
+
+.st b { display: block; font-size: 20px; }
+.st small { display: block; color: #9fb0dc; font-size: 11px; }
+
+/* ---- Calendar (planner) ---- */
+
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+
+.cal .w {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 800;
+  color: #fff;
+  background: var(--accent);
+  border-radius: 6px;
+  padding: 3px 0;
+}
+
+.d {
+  aspect-ratio: 1 / 1.05;
+  border-radius: 9px;
+  background: var(--surface-2);
+  padding: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  position: relative;
+  border: 2px solid transparent;
+  color: var(--text);
+}
+
+.d.h { background: var(--orange); color: #fff; }
+.d.td { border-color: var(--yellow); }
+.d.e { background: none; }
+.d u {
+  position: absolute;
+  right: 4px;
+  bottom: 3px;
+  font-size: 10px;
+  text-decoration: none;
+}
+
+/* ---- Sidebar drawer (original #side) ---- */
+
+.hw-scrim {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 0.7);
+  z-index: 35;
+  display: none;
+}
+
+.hw-scrim.on { display: block; }
+
+.hw-side {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 268px;
+  max-width: 84vw;
+  z-index: 40;
+  background:
+    radial-gradient(130% 46% at 50% 0%, rgb(246 196 83 / 0.14), transparent 62%),
+    linear-gradient(180deg, #0a1230, #14204a 55%, #0a1230);
+  color: #e9eeff;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 0 calc(14px + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  transform: translateX(-105%);
+  transition: transform 0.32s cubic-bezier(0.22, 0.9, 0.3, 1);
+  box-shadow: 6px 0 24px rgb(0 0 0 / 0.5);
+  border-right: 3px solid #f57c00;
+}
+
+.hw-side.open { transform: none; }
+
+.sb-h { padding: 8px 16px 2px; }
+.sb-h img { height: 40px; display: block; }
+
+.sb-t {
+  margin: 8px 16px;
+  height: 9px;
+  background: repeating-conic-gradient(#fff 0 25%, #111 0 50%) 0 0 / 18px 18px;
+  border-radius: 2px;
+}
+
+.sb-s {
+  margin: 18px 16px 6px;
+  font-size: 11px;
+  letter-spacing: 2.5px;
+  font-weight: 900;
+  color: var(--yellow);
+  text-transform: uppercase;
+  font-style: italic;
+  opacity: 0.9;
+  text-shadow: 0 0 12px rgb(246 196 83 / 0.35);
+}
+
+.nv {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: calc(100% - 20px);
+  margin: 2px 10px;
+  padding: 9px 12px;
+  border-radius: 12px 4px 12px 4px;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  text-shadow: none;
+  color: #cdd8ff;
+  text-align: left;
+  font-weight: 700;
+  border: 1px solid transparent;
+  transform: skewX(-5deg);
+  transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.25s ease, color 0.18s ease;
+  font-size: 15px;
+  /* The renamed "Chat with Hot Wheels Manager" entry is too long for
+     one line in the 268px drawer, so it wraps to two lines at a space
+     instead of overflowing or clipping; the tighter line-height keeps
+     the two-line row compact like the other wrapped entries. */
+  line-height: 1.25;
+}
+
+.nv span { width: 34px; flex: none; text-align: center; }
+.nv small { margin-left: auto; font-size: 11px; opacity: 0.8; }
+
+.nv.on {
+  position: relative;
+  /* Oversized gradient so the flame shift below can slide it back and
+     forth without ever showing an edge. */
+  background-image: linear-gradient(90deg, var(--accent), #ff5722 30%, var(--orange) 55%, #ffb300 80%, var(--orange));
+  background-size: 220% 100%;
+  color: #fff;
+  border-color: var(--gold-hi);
+  box-shadow: 0 0 16px rgb(245 124 0 / 0.55), 0 0 22px rgb(246 196 83 / 0.3), inset 0 1px 0 rgb(255 255 255 / 0.45);
+  animation: nvFlameShift 3.2s ease-in-out infinite, nvFlameGlow 1.15s linear infinite;
+}
+
+/* Flame tongues licking along the top and bottom edges of the
+   selected row: two scalloped radial-gradient strips (orange outer
+   flames, smaller yellow inner flames) that flicker at different
+   rates, sizes, and phases so the burn never looks mechanical. The
+   row's skew is inherited, so the flames lean with the row. The
+   global prefers-reduced-motion rule at the end of this file stills
+   all of it. */
+.nv.on::before,
+.nv.on::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  pointer-events: none;
+  background-repeat: repeat-x;
+}
+
+.nv.on::before {
+  top: -6px;
+  height: 9px;
+  background-image: radial-gradient(circle at 50% 100%, rgb(255 214 64 / 0) 55%, rgb(255 111 0 / 0.95) 56%, rgb(255 61 0 / 0.9) 78%, rgb(255 61 0 / 0) 100%);
+  background-size: 18px 9px;
+  transform-origin: 50% 100%;
+  animation: nvFlamesOuter 0.9s ease-in-out infinite alternate;
+}
+
+.nv.on::after {
+  bottom: -5px;
+  height: 7px;
+  background-image: radial-gradient(circle at 50% 0%, rgb(255 235 59 / 0) 50%, rgb(255 193 7 / 0.95) 52%, rgb(255 111 0 / 0.85) 76%, rgb(255 111 0 / 0) 100%);
+  background-size: 13px 7px;
+  transform-origin: 50% 0%;
+  animation: nvFlamesInner 0.65s ease-in-out infinite alternate;
+}
+
+/* The burning gradient slowly slides red → orange → gold and back. */
+@keyframes nvFlameShift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+/* Irregular glow flicker: uneven stops and jumps, like a real flame
+   catching and settling, rather than a smooth pulse. */
+@keyframes nvFlameGlow {
+  0% { box-shadow: 0 0 14px rgb(245 124 0 / 0.5), 0 0 20px rgb(246 196 83 / 0.26), inset 0 1px 0 rgb(255 255 255 / 0.45), inset 0 -6px 12px rgb(183 28 28 / 0.35); }
+  18% { box-shadow: 0 0 22px rgb(255 87 34 / 0.75), 0 0 30px rgb(246 196 83 / 0.42), inset 0 1px 0 rgb(255 255 255 / 0.5), inset 0 -8px 14px rgb(183 28 28 / 0.45); }
+  36% { box-shadow: 0 0 12px rgb(245 124 0 / 0.45), 0 0 18px rgb(246 196 83 / 0.22), inset 0 1px 0 rgb(255 255 255 / 0.42), inset 0 -5px 10px rgb(183 28 28 / 0.3); }
+  54% { box-shadow: 0 0 26px rgb(255 111 0 / 0.85), 0 0 36px rgb(255 193 7 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 -9px 16px rgb(183 28 28 / 0.5); }
+  71% { box-shadow: 0 0 16px rgb(245 124 0 / 0.55), 0 0 24px rgb(246 196 83 / 0.3), inset 0 1px 0 rgb(255 255 255 / 0.45), inset 0 -6px 12px rgb(183 28 28 / 0.36); }
+  86% { box-shadow: 0 0 20px rgb(255 87 34 / 0.7), 0 0 28px rgb(246 196 83 / 0.4), inset 0 1px 0 rgb(255 255 255 / 0.48), inset 0 -7px 13px rgb(183 28 28 / 0.42); }
+  100% { box-shadow: 0 0 14px rgb(245 124 0 / 0.5), 0 0 20px rgb(246 196 83 / 0.26), inset 0 1px 0 rgb(255 255 255 / 0.45), inset 0 -6px 12px rgb(183 28 28 / 0.35); }
+}
+
+@keyframes nvFlamesOuter {
+  from { transform: scaleY(0.55) skewX(-4deg); opacity: 0.75; background-position-x: 0; }
+  to { transform: scaleY(1.15) skewX(3deg); opacity: 1; background-position-x: 9px; }
+}
+
+@keyframes nvFlamesInner {
+  from { transform: scaleY(1.1) skewX(3deg); opacity: 0.95; background-position-x: 6px; }
+  to { transform: scaleY(0.5) skewX(-3deg); opacity: 0.7; background-position-x: 0; }
+}
+
+/* On phone widths the drawer stays mounted, slid off-screen, while
+   closed — so the burning-row animations above (two of them repaint
+   box-shadow/background every frame) would burn CPU forever behind
+   the page. They only run while the drawer is actually open. At
+   desktop widths the sidebar is always on screen, so they always
+   run there, exactly as before. */
+@media (max-width: 899px) {
+  .hw-side:not(.open) .nv.on,
+  .hw-side:not(.open) .nv.on::before,
+  .hw-side:not(.open) .nv.on::after {
+    animation: none;
+  }
+}
+
+.sb-d { margin: 8px 10px 2px; }
+
+.sb-d summary {
+  cursor: pointer;
+  padding: 12px 10px;
+  border-radius: 14px;
+  font-weight: 900;
+  font-style: italic;
+  font-size: 16px;
+  color: #e8eeff;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  white-space: nowrap;
+  gap: 6px;
+}
+
+.sb-d summary::-webkit-details-marker { display: none; }
+.sb-d summary::after { content: "▾"; margin-left: 2px; transition: transform 0.2s; }
+.sb-d[open ] summary::after { transform: rotate(180deg); }
+.sb-d summary small { margin-left: auto; font-style: normal; color: #9fb0dc; font-size: 12px; font-weight: 600; }
+
+.sb-g { padding: 0; }
+.sb-g .nv { font-size: 15px; gap: 6px; padding-left: 8px; }
+
+/* Game logos in the Hot Wheels Games group: the supplied logos are
+   wide artwork, so their slot is wider than the 34px emoji slot used
+   by the other entries, and the image is contained in a fixed-height
+   box so all three rows stay the same height. The images themselves
+   are transparent PNGs (see DATA-PLAN.md), so no black box shows
+   against the navy sidebar; the drop-shadow lifts the logo edges
+   off the sidebar, including on the active orange row. */
+.sb-g .nv span {
+  width: 56px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sb-g .nv span img {
+  max-width: 56px;
+  max-height: 34px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.45));
+}
+
+/* DLC sub-category rows in the games group: tucked in under their
+   game, a step smaller and shorter than a game row, with a slim emoji
+   slot instead of the wide logo slot. */
+.sb-g .nv.sub {
+  margin-left: 32px;
+  width: calc(100% - 52px);
+  font-size: 13.5px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.sb-g .nv.sub span {
+  width: 22px;
+  height: auto;
+}
+
+.ycg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 6px 4px 4px;
+}
+
+.yc {
+  background: #16224d;
+  border: 0;
+  border-radius: 10px;
+  color: #e9eeff;
+  padding: 8px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.yc b { font-size: 15px; }
+.yc small { font-size: 11px; color: #9fb0dc; }
+.yc.on { background: linear-gradient(90deg, #e8321e, #ff7a00); }
+.yc.on small { color: #fff; }
+
+/* My Rankings: one row per ranked car — rank number, photo, name,
+   details, owned status and tag chips. The top three ranks get a
+   gold number; honorable mentions get a star instead of a number. */
+.rank-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  background: #16224d;
+  border: 0;
+  border-radius: 12px;
+  color: #e9eeff;
+  padding: 10px;
+  margin-top: 8px;
+}
+div.rank-row { cursor: default; }
+.rank-num {
+  flex: none;
+  width: 30px;
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1.1;
+  text-align: center;
+  color: #9fb0dc;
+}
+.rank-gold { color: #ffd21f; }
+.rank-photo {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.rank-ph {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  background: #0e1738;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.rank-ph img { width: 70%; height: 70%; object-fit: contain; opacity: 0.45; }
+.rank-body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.rank-body b { font-size: 15px; line-height: 1.25; }
+.rank-details { color: #9fb0dc; font-size: 12px; line-height: 1.35; }
+.rank-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+.rank-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.rank-missing { opacity: 0.75; }
+
+/* My Rankings edit mode: the tap-to-pick area of an edit row, the
+   up/down/clear buttons beside it, and the empty-slot prompt. */
+.rank-pick {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rank-edit-btns {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rank-edit-btns button {
+  width: 30px;
+  height: 26px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+}
+.rank-edit-btns button:disabled { opacity: 0.35; cursor: default; }
+.rank-empty { color: var(--dim); font-weight: 600; padding: 14px 0; }
+
+@media (min-width: 900px) {
+  .hw-main-wrap { padding-left: 286px; }
+  .hw-side { transform: none; }
+  .mb { display: none; }
+  .hw-scrim, .hw-scrim.on { display: none; }
+}
+
+/* ---- Targets only toggle (Cars list) ---- */
+
+/* Chunky pill switch above the Cars search box, in the same red/orange
+   as the filter chips: pale and bordered when off, flame-gradient
+   when on, so the filtered state is obvious at a glance. */
+.targets-only-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.targets-only-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 99px;
+  border: 2px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.2;
+  transition: transform 0.12s, filter 0.12s;
+}
+
+.targets-only-toggle:active { transform: scale(0.94); }
+
+.targets-only-toggle[aria-pressed="true"] {
+  background: linear-gradient(90deg, var(--accent), var(--orange));
+  border-color: var(--orange);
+  color: #fff;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 0.45);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
+}
+
+.targets-only-note {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dim);
+}
+
+/* ---- Photo Gallery: framed cards grouped by car ---- */
+
+/* One card per car (plus one for photos with no car attached), so the
+   152 photos read as a tidy set of cars instead of a long flat grid
+   repeating the same name. Single column on phones, two columns once
+   there is room, so no card is ever cramped. */
+.gallery-groups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  margin-top: 12px;
+  list-style: none;
+  padding: 0;
+}
+
+@media (min-width: 560px) {
+  .gallery-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.gallery-card {
+  background: #16224d;
+  color: #f2f5ff;
+  border: 1px solid #2e3d6e;
+  border-radius: 14px;
+  padding: 10px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+  min-width: 0;
+  /* Same off-screen skip as .tile: the gallery renders a card per
+     car with photos (~120 cards), and only the ones near the screen
+     need layout/paint at any moment. No visual change. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 520px;
+}
+
+/* White frame around the featured photo, like a printed photo in a
+   mount: the frame is what makes each card feel finished, and the
+   flame strip under the car name ties it to the rest of the app. */
+.gallery-frame {
+  background: #fff;
+  padding: 5px;
+  border-radius: 10px;
+}
+
+.gallery-frame button {
+  display: block;
+  width: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  border-radius: 6px;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.gallery-frame img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.gallery-frame-unavailable {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 6px;
+  background: #0e1738;
+  color: #9fb0dc;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  padding: 8px;
+}
+
+.gallery-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 9px;
+}
+
+.gallery-name {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+button.gallery-name:active { opacity: 0.75; }
+
+.gallery-count {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #e0191f, #f57c00);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.gallery-flame {
+  height: 4px;
+  margin-top: 7px;
+  background: linear-gradient(90deg, var(--accent), var(--orange), var(--yellow));
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+.gallery-meta {
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #9fb0dc;
+}
+
+.gallery-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 9px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gallery-thumb { position: relative; flex: none; width: 52px; height: 52px; }
+
+.gallery-thumb-img {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 2px solid #2e3d6e;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #0e1738;
+}
+
+.gallery-thumb-img img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.gallery-thumb-img.selected {
+  border-color: var(--orange);
+  outline: 2px solid var(--yellow);
+}
+
+.gallery-thumb-delete {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 99px;
+  background: #e0191f;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
+}
+
+/* The delete link on a card that holds exactly one photo (multi-photo
+   cards delete per thumbnail instead). */
+.gallery-delete-one {
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #ffb3b3;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* ---- Gallery layout controls: List / Grid / Compact + tile size ---- */
+
+/* Two segmented switch rows in the same chunky style as the chat
+   talk-to selector: the layout switch always shows, the size switch
+   joins it for the grid and compact layouts (list rows are full
+   width, so size does not apply there). The active button is the
+   glossy red style; both choices are saved server-side and restored
+   on reopening. */
+.gallery-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+@media (min-width: 640px) {
+  .gallery-controls { flex-direction: row; }
+  .gallery-controls .gallery-switch { flex: 1 1 0; }
+}
+
+/* Gallery header row (v84): the title + game-tag select + Add screenshot
+   button. v82 laid this out as one non-wrapping flex row; on a phone the
+   select's intrinsic width (its longest option) plus the button made the
+   row ~506px wide inside a ~346px panel, so the whole document grew
+   116px past the viewport and the gallery rendered shifted and clipped
+   at the left edge (Anthony's 2026-12-02 screenshot). The row now wraps,
+   and the controls span takes a 240px flex basis with min-width 0, so on
+   a phone it drops to its own full-width line and the select shrinks
+   inside it instead of pushing the page wider. */
+.gallery-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gallery-head-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.gallery-head-controls .hw-btn { flex: none; white-space: nowrap; }
+
+.gallery-switch {
+  display: flex;
+  gap: 8px;
+}
+
+/* Game gallery (v82): the screenshot grid. Same deep-blue card as the
+   collection gallery, with the shot in a white frame like a printed
+   photo; the game tag rides a gold chip, and the retag select + delete
+   sit under it. The select shares the rounded look of the link inputs. */
+.game-shots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+  list-style: none;
+  padding: 0;
+}
+
+@media (min-width: 640px) {
+  .game-shots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+.game-shot {
+  background: #16224d;
+  color: #f2f5ff;
+  border: 1px solid #2e3d6e;
+  border-radius: 14px;
+  padding: 10px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+  min-width: 0;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
+}
+
+.game-shot a { display: block; }
+
+.game-shot img {
+  display: block;
+  width: 100%;
+  border-radius: 10px;
+  background: #fff;
+  padding: 5px;
+}
+
+.game-shot-unavailable {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 120px;
+  border-radius: 10px;
+  background: #fff;
+  color: #9fb0dc;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.game-shot-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: #9fb0dc;
+}
+
+.game-shot-chip {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffd75e, #f5a623);
+  color: #3a2503;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.game-shot-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.game-shot-select {
+  flex: 1 1 0;
+  min-width: 0;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  padding: 8px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  outline: none;
+}
+
+.game-shot-select:focus { border-color: var(--accent); }
+
+.game-shot-delete {
+  flex: none;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.gallery-switch button {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 8px;
+  border-radius: 12px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 800;
+  font-size: 13px;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+}
+
+.gallery-switch button:active { transform: scale(0.97); }
+
+.gallery-switch button[aria-pressed="true"] {
+  background-color: var(--accent);
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.33) 0%, rgb(255 255 255 / 0.07) 49%, rgb(0 0 0 / 0.15) 51%, rgb(255 255 255 / 0.05) 100%);
+  border-color: var(--accent);
+  color: #fff;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 0.45);
+}
+
+/* Grid tile sizes: medium is the card grid as it has always been (one
+   column on phones, two once there is room). Small packs the cards
+   tighter everywhere; large keeps them wide for longer. At small
+   size the name and count pill stack like the compact tiles, so a
+   name never gets squeezed into breaking mid-word. */
+.gallery-groups.gallery-groups--small { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+.gallery-groups--small .gallery-head {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+@media (min-width: 560px) {
+  .gallery-groups.gallery-groups--small { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .gallery-groups.gallery-groups--large { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (min-width: 900px) {
+  .gallery-groups.gallery-groups--small { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .gallery-groups.gallery-groups--large { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* List layout: one car per row, the framed photo on the left at a
+   comfortable size and the name, count, and thumbnail strip beside
+   it in the body column. */
+.gallery-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+  list-style: none;
+  padding: 0;
+}
+
+.gallery-card--list {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.gallery-card--list .gallery-frame {
+  flex: 0 0 42%;
+  max-width: 230px;
+}
+
+.gallery-card--list .gallery-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.gallery-card--list .gallery-head { margin-top: 2px; }
+
+/* Compact layout: dense tiles, as many cars across as the size
+   allows, each tile just the framed photo, the car name, and its
+   photo count. The meta line and flame strip drop out; the thumbnail
+   strip shrinks to match so featured-photo swaps and per-photo
+   delete still work. */
+.gallery-compact {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  list-style: none;
+  padding: 0;
+}
+
+.gallery-compact--small { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+.gallery-compact--medium { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.gallery-compact--large { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+
+.gallery-card--compact {
+  padding: 7px;
+  border-radius: 12px;
+}
+
+.gallery-card--compact .gallery-frame {
+  padding: 3px;
+  border-radius: 8px;
+}
+
+/* Stacked, not side by side: at tile width the name and the count
+   pill cannot share a row without squeezing the name to nothing. */
+.gallery-card--compact .gallery-head {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.gallery-card--compact .gallery-name { flex: none; }
+
+.gallery-card--compact .gallery-name { font-size: 12.5px; }
+
+.gallery-card--compact .gallery-count {
+  font-size: 10.5px;
+  padding: 2px 7px;
+}
+
+.gallery-card--compact .gallery-flame,
+.gallery-card--compact .gallery-meta { display: none; }
+
+.gallery-card--compact .gallery-thumbs {
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.gallery-card--compact .gallery-thumb { width: 30px; height: 30px; }
+
+.gallery-card--compact .gallery-thumb-delete {
+  top: -5px;
+  right: -5px;
+  width: 16px;
+  height: 16px;
+  font-size: 11px;
+}
+
+.gallery-card--compact .gallery-delete-one {
+  margin-top: 4px;
+  font-size: 11px;
+}
+
+/* ---- Cars list layouts: List / Grid / Compact + tile size ---- */
+
+/* The Cars list uses the same segmented switch rows as the gallery
+   (.gallery-controls / .gallery-switch above); the choice is saved
+   server-side with the app data. Grid tile sizes: medium is the tile
+   grid exactly as it has always been (two across on phones, three
+   once there is room); small packs the tiles tighter everywhere and
+   large keeps them wide for longer. */
+.gridv--small { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.gridv--large { grid-template-columns: minmax(0, 1fr); }
+
+.gridv--small .tt { font-size: 12.5px; }
+
+.gridv--small .tb .tg {
+  font-size: 11px;
+  padding: 6px 0;
+}
+
+@media (min-width: 520px) {
+  .gridv--small { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .gridv--large { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 900px) {
+  .gridv--small { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .gridv--large { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* List layout: one car per row, the photo/logo tile on the left at a
+   comfortable size and the name, details, owned count, and Treasure
+   Hunt / Super Treasure Hunt status in a body column beside it. The
+   OWN / TH toggles sit at the bottom of the body column. */
+.cars-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tile--list {
+  flex-direction: row;
+  gap: 10px;
+  padding: 8px;
+}
+
+.tile--list .tp {
+  flex: 0 0 118px;
+  align-self: flex-start;
+}
+
+.tile-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.tile--list .tt {
+  min-height: 0;
+  font-size: 16px;
+}
+
+.tile-details {
+  font-size: 13px;
+  line-height: 1.35;
+  color: #a9b8e6;
+}
+
+.tile-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.tile-owned {
+  font-weight: 800;
+  color: #7ee2a0;
+}
+
+.tile-not-owned {
+  font-weight: 600;
+  color: #a9b8e6;
+}
+
+.tile--list .tb { margin-top: auto; }
+
+/* Compact layout: dense tiles, as many cars across as the size
+   allows, each tile just the photo/logo, the car name, and its owned
+   count, with the OWN / TH toggles shrunk to match. */
+.cars-compact {
+  display: grid;
+  gap: 8px;
+}
+
+.cars-compact--small { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+.cars-compact--medium { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+.cars-compact--large { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+
+.tile--compact {
+  padding: 5px;
+  gap: 4px;
+}
+
+.tile--compact .tt {
+  font-size: 12.5px;
+  min-height: 0;
+}
+
+.tile-count {
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #7ee2a0;
+}
+
+.tile-count.not-owned {
+  font-weight: 600;
+  color: #a9b8e6;
+}
+
+.tile--compact .tb { gap: 4px; }
+
+.tile--compact .tb .tg {
+  font-size: 10.5px;
+  padding: 5px 0;
+  border-radius: 8px;
+}
+
+/* ---- Gallery / badge cards (dark, as in the original) ---- */
+
+.gi {
+  background: #16224d;
+  border-radius: 12px;
+  padding: 6px;
+  text-align: center;
+  color: #f2f5ff;
+}
+
+.gi img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.gi b { display: block; font-size: 14px; margin-top: 4px; }
+.gi small { display: block; color: #9fb0dc; font-size: 12px; }
+
+/* ---- Video Feed: YouTube cards ---- */
+
+.yt-list {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.yt-card {
+  background: #16224d;
+  border-radius: 12px;
+  padding: 6px;
+  color: #f2f5ff;
+  text-align: left;
+}
+
+/* Fixed 16:9 stage so the layout never shifts when the thumbnail
+   button is swapped for the embedded player. */
+.yt-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #000;
+}
+
+.yt-frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.yt-thumb-btn {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: #000;
+  cursor: pointer;
+  display: block;
+}
+
+.yt-thumb-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.yt-thumb-btn:active { transform: scale(0.99); }
+
+.yt-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 52px;
+  height: 38px;
+  border-radius: 10px;
+  background: rgb(204 0 0 / 0.92);
+  color: #fff;
+  font-size: 17px;
+  line-height: 38px;
+  text-align: center;
+  pointer-events: none;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.5);
+}
+
+.yt-meta { padding: 8px 4px 4px; }
+
+.yt-meta b { display: block; font-size: 14px; line-height: 1.35; }
+.yt-meta small { display: block; color: #9fb0dc; font-size: 12px; margin-top: 3px; }
+
+.yt-watch {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #ffb03a;
+  text-decoration: none;
+}
+
+.yt-watch:active { text-decoration: underline; }
+
+.bd-card {
+  background: #16224d;
+  color: #f2f5ff;
+  border-radius: 12px;
+  padding: 12px 8px;
+  text-align: center;
+}
+
+.bd-card small { display: block; color: #9fb0dc; }
+.bd-card.lock { filter: grayscale(1); opacity: 0.6; }
+
+/* ---- Next badge card on Home: the whole .pn panel is the button
+   that opens the Badges view, in the original panel style. Its inner
+   spans are blocks so the heading, row, bar, and footer stack like
+   the other Home sections, and the card never grows past the panel
+   width on mobile. */
+.next-badge-card {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  border: 0;
+  border-left: 4px solid var(--accent);
+}
+
+.next-badge-card:active { transform: scale(0.98); }
+
+.next-badge-card .hw-h2 { display: block; }
+
+.next-badge-card .bar { display: block; }
+
+.next-badge-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.next-badge-icon {
+  flex: none;
+  font-size: 30px;
+  line-height: 1;
+}
+
+.next-badge-main {
+  display: block;
+  flex: 1;
+  min-width: 0;
+}
+
+.next-badge-name {
+  display: block;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.next-badge-desc {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--dim);
+}
+
+.next-badge-chevron {
+  flex: none;
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--accent);
+  line-height: 1;
+}
+
+.next-badge-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--dim);
+}
+
+.next-badge-left { color: var(--accent); }
+
+/* ---- Next hunt countdown card on Home: the same .pn panel and row
+   layout as the Next badge card above it, with a large countdown
+   number at the head of the row instead of an emoji. The whole panel
+   is the button that opens the Hunt Planner. ---- */
+.next-hunt-count {
+  flex: none;
+  min-width: 58px;
+  text-align: center;
+}
+
+.next-hunt-number {
+  display: block;
+  font-size: 34px;
+  font-weight: 900;
+  font-style: italic;
+  color: var(--accent);
+  line-height: 1;
+}
+
+.next-hunt-unit {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+/* ---- Music player: dark navy now-playing box and track rows, in the
+   same style as the car tiles. The current track keeps the tile look
+   but gets a yellow outline and a lighter navy fill, so it stands out
+   without changing the panel. Sliders use the red accent; rows wrap
+   instead of overflowing on narrow phones. */
+
+.music-now {
+  background: #16224d;
+  color: #f2f5ff;
+  border-radius: 12px;
+  padding: 12px;
+  margin-top: 12px;
+}
+
+.music-now-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #ffd400;
+}
+
+.music-now-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.music-now-titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.music-now-name {
+  margin: 4px 0 0;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+/* ---- Cover art: square thumbnail next to the song name, and the
+   same art larger in the now-playing box. The flame gradient and 🔥
+   sit underneath the image, so a track with no cover — or a cover
+   image that fails to load — shows the placeholder instead of a
+   broken-image icon; the <img> covers it when it loads. ---- */
+
+.music-track-cover {
+  flex: none;
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 10px;
+  padding: 0;
+  overflow: hidden;
+  background: linear-gradient(135deg, #e0191f 0%, #f57c00 62%, #ff9d00 100%);
+  color: #fff;
+  font-size: 22px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.music-track-cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.music-track-cover:disabled { opacity: 0.55; }
+
+.music-now-cover {
+  width: 52px;
+  height: 52px;
+  font-size: 26px;
+}
+
+.music-seek {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #9fb0dc;
+}
+
+.music-seek span { flex: none; min-width: 34px; text-align: center; }
+
+.music-seek input[type="range"],
+.music-volume input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+
+.music-controls {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.music-control {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 6px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.music-control-play { flex: 1.2; }
+
+.music-volume {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #9fb0dc;
+}
+
+.music-volume span:last-child { flex: none; min-width: 38px; text-align: right; }
+
+/* ---- Music settings switches: the flame switch from the old
+   crossfade toggle, reused for every on/off setting in the panel.
+   The knob slides right when on; rows wrap instead of overflowing
+   on narrow phones. ---- */
+
+.music-switch {
+  flex: none;
+  width: 52px;
+  height: 30px;
+  border: 2px solid #2e3d6e;
+  border-radius: 99px;
+  background: #243468;
+  padding: 0;
+  position: relative;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.music-switch span {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 22px;
+  height: 22px;
+  border-radius: 99px;
+  background: #f2f5ff;
+  transition: transform 0.2s;
+}
+
+.music-switch[aria-checked="true"] {
+  background: linear-gradient(90deg, #e0191f, #f57c00);
+  border-color: #ffd400;
+}
+
+.music-switch[aria-checked="true"] span { transform: translateX(22px); }
+
+/* ---- Hot Wheels Music settings: two grouped dark cards (Playback,
+   Playlists) in the Samsung Music layout, in the same navy as the
+   now-playing box, so the panel reads as one calm list instead of a
+   clutter of controls. Section headings sit above each card; rows
+   are divided by hairlines, slider values sit centred above their
+   sliders as in the reference, and picker options open inside the
+   card under their row. ---- */
+
+.music-settings-heading {
+  margin: 16px 0 6px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--dim);
+}
+
+.music-settings-group {
+  background: #16224d;
+  color: #f2f5ff;
+  border-radius: 14px;
+  padding: 2px 14px;
+  overflow: hidden;
+}
+
+.music-settings-group > * + * { border-top: 1px solid #2e3d6e; }
+
+.music-settings-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 14px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+}
+
+button.music-settings-row:active { background: rgb(255 255 255 / 0.04); }
+
+.music-settings-row-main {
+  flex: 1;
+  min-width: 0;
+  display: block;
+}
+
+.music-settings-title {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.music-settings-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 400;
+  color: #9fb0dc;
+  line-height: 1.3;
+}
+
+.music-settings-chevron {
+  flex: none;
+  font-size: 22px;
+  font-weight: 700;
+  color: #9fb0dc;
+  line-height: 1;
+}
+
+.music-settings-slider-row {
+  padding: 14px 0;
+}
+
+.music-settings-slider-row .music-settings-title { margin-bottom: 2px; }
+
+.music-settings-value {
+  display: block;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 700;
+  color: #f2f5ff;
+  margin: 2px 0 4px;
+}
+
+.music-settings-slider {
+  display: block;
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.music-settings-range-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #9fb0dc;
+}
+
+.music-settings-options { padding: 0 0 6px; }
+
+.music-settings-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: #243468;
+  color: #f2f5ff;
+  text-align: left;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.music-settings-option-note {
+  display: block;
+  margin-top: 1px;
+  font-size: 12px;
+  font-weight: 400;
+  color: #9fb0dc;
+}
+
+.music-settings-check {
+  flex: none;
+  font-size: 18px;
+  font-weight: 800;
+  color: #ffd400;
+}
+
+.music-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Drag-to-reorder grip at the head of each track row: the same navy
+   tile colour as the play button, with the yellow used for the
+   current-track outline. `touch-action: none` is what lets a finger
+   drag the row instead of scrolling the page, and the row being
+   dragged gets the yellow outline so the moving song stays visible
+   while the list reorders under the pointer. */
+.music-track-handle {
+  flex: none;
+  width: 36px;
+  height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: #243468;
+  color: #ffd400;
+  font-size: 18px;
+  line-height: 1;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.music-track-handle:active { cursor: grabbing; background: #2e3d6e; }
+
+.music-track-handle:focus-visible { outline: 2px solid #ffd400; outline-offset: 2px; }
+
+.music-track-handle:disabled { opacity: 0.45; cursor: default; }
+
+.music-track-dragging {
+  outline: 2px solid #ffd400;
+  background: #243468;
+}
+
+.music-track-dragging .music-track-handle { background: var(--accent); color: #fff; }
+
+.music-reorder-hint { margin: 10px 0 0; }
+
+.music-track {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: #16224d;
+  color: #f2f5ff;
+  border-radius: 12px;
+  padding: 6px;
+  min-width: 0;
+}
+
+.music-track-current {
+  outline: 2px solid #ffd400;
+  background: #243468;
+}
+
+.music-track-play {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: #243468;
+  color: #ffd400;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.music-track-current .music-track-play { background: #16224d; }
+
+.music-track-play:disabled { opacity: 0.45; }
+
+.music-track-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 6px 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+.music-track-name:disabled { opacity: 0.7; }
+
+.music-track-title {
+  width: 100%;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.music-track-sub {
+  font-size: 12px;
+  color: #9fb0dc;
+}
+
+.music-track-remove {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #ffb3b3;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* ---- In-app chat with Hot Wheels Manager ---- */
+
+.chat-log {
+  min-height: 220px;
+}
+
+.chat-bubble-user {
+  background: var(--accent);
+  color: #fff;
+  border-radius: 16px 16px 4px 16px;
+  padding: 9px 12px;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.2);
+}
+
+.chat-bubble-muse {
+  background: var(--surface-2);
+  color: var(--text);
+  border-radius: 16px 16px 16px 4px;
+  padding: 9px 12px;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.12);
+}
+
+/* Hot Wheels Guru: flame-gradient bubble, the opposite of the pale Manager
+   bubble, so which bot is speaking is clear at a glance. White text
+   over the red-to-orange gradient, with a yellow edge on the speaking
+   side. The name label above the text is in the markup. */
+.chat-bubble-fun {
+  background: linear-gradient(135deg, #e0191f 0%, #f57c00 62%, #ff9d00 100%);
+  color: #fff;
+  border-radius: 16px 16px 16px 4px;
+  padding: 9px 12px;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
+  border-left: 3px solid var(--yellow);
+}
+
+.chat-speaker {
+  display: block;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: 3px;
+}
+
+.chat-bubble-fun .chat-speaker { color: #ffe082; }
+.chat-bubble-muse .chat-speaker { color: var(--accent); }
+
+/* Talk-to selector above the composer: two chunky segmented buttons
+   in the original style, wrapping to two lines on narrow phones
+   instead of overflowing. The active one is the glossy red Manager
+   style or the flame-gradient Hot Wheels Guru style. */
+.chat-recipient {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0 0;
+}
+
+.chat-recipient button {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 8px;
+  border-radius: 12px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 800;
+  font-size: 13px;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.chat-recipient button[aria-pressed="true"].recipient-manager {
+  background-color: var(--accent);
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.33) 0%, rgb(255 255 255 / 0.07) 49%, rgb(0 0 0 / 0.15) 51%, rgb(255 255 255 / 0.05) 100%);
+  border-color: var(--accent);
+  color: #fff;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 0.45);
+}
+
+.chat-recipient button[aria-pressed="true"].recipient-fun {
+  background: linear-gradient(135deg, #e0191f 0%, #f57c00 62%, #ff9d00 100%);
+  border-color: var(--orange);
+  color: #fff;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 0.45);
+}
+
+.chat-recipient .recipient-icon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: #16224d;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.chat-recipient .recipient-icon img {
+  height: 17px;
+  width: auto;
+  object-fit: contain;
+}
+
+/* The selector sits on the blue patterned page background, outside any
+   panel, so its helper line is white with a shadow instead of the dim
+   panel text colour, which would fade into the pattern. */
+.chat-recipient-note {
+  color: #fff;
+  font-weight: 600;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.55);
+}
+
+/* The three people in this thread, shown under the chat heading so
+   the thread's membership is visible before any message is sent. */
+.chat-participants {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.chat-participants span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 99px;
+  background: var(--surface-2);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.chat-participants .participant-fun {
+  background: linear-gradient(135deg, #e0191f, #f57c00);
+  color: #fff;
+}
+
+.chat-composer {
+  position: sticky;
+  /* No bottom navigation bar any more, so the composer sits just above
+     the bottom edge instead of clearing a fixed tab bar. */
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  z-index: 10;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+  padding: 8px;
+  background: var(--surface);
+  border-left: 4px solid var(--accent);
+  border-radius: 18px 4px 18px 4px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
+}
+
+/* ---- Online Chat Rooms ---- */
+
+/* One room in the Chat Rooms list: a chunky navy button in the
+   original style, name on top and description underneath. */
+.chat-room-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 2px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.chat-room-row:active {
+  border-color: var(--accent);
+}
+
+.chat-room-name {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.chat-room-desc {
+  font-size: 13px;
+  color: var(--dim);
+  line-height: 1.35;
+}
+
+/* Likes on a chat message: a small heart button and a count that
+   opens the who-liked list. The row sits inside the bubble so it
+   never breaks the bubble layout on a phone screen; the heart is
+   red and filled once you liked it, outline otherwise. */
+.chat-like-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 5px;
+  min-height: 22px;
+}
+
+.chat-like-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.chat-like-btn:disabled {
+  opacity: 0.5;
+}
+
+.chat-like-btn.chat-like-on {
+  filter: drop-shadow(0 0 3px rgb(224 25 31 / 0.7));
+}
+
+.chat-like-count {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.85;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.chat-likers {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.4;
+  opacity: 0.85;
+}
+
+/* Show Off sort: Newest / Most liked, same segmented-button style
+   as the sign-in selector above. */
+.chat-sort-toggle {
+  display: flex;
+  gap: 8px;
+}
+
+.chat-sort-toggle button {
+  flex: 1 1 0;
+  padding: 8px;
+  border-radius: 12px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 800;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.chat-sort-toggle button.chat-sort-active {
+  background-color: var(--accent);
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.33) 0%, rgb(255 255 255 / 0.07) 49%, rgb(0 0 0 / 0.15) 51%, rgb(255 255 255 / 0.05) 100%);
+  border-color: var(--accent);
+  color: #fff;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 0.45);
+}
+
+/* ---- Splash screen (Anthony's blue Hot Wheels wallpaper + Beat That! sound) ---- */
+
+.splash {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  z-index: 90;
+  background: #1a7bff;
+  background-size: cover;
+  background-position: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: calc(24px + env(safe-area-inset-top, 0px)) 20px calc(48px + env(safe-area-inset-bottom, 0px));
+  text-align: center;
+  transition: opacity 0.35s ease;
+  will-change: transform;
+}
+
+.splash.leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* No CSS entrance animation on the splash element itself: the smooth
+   glide-in, gold shimmer, and gliding exit transform the .splash
+   element (the wallpaper, logo baked in) from the jingle's playback
+   position in SplashScreen, so they stay in sync with the sound. */
+
+/* Premium Ultimate Edition finish over the wallpaper: a fine gold
+   inner frame, a soft vignette that deepens the edges, and a gentle
+   gloss along the top, so the blue wallpaper reads as a polished,
+   framed cover. Static on purpose — the motion lives in the sheen
+   sweep and the jingle-synced transform. */
+.splash-frame {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.14),
+    transparent 24%,
+    transparent 76%,
+    rgb(0 0 24 / 0.16)
+  );
+  box-shadow:
+    inset 0 0 0 2px rgb(246 196 83 / 0.55),
+    inset 0 0 0 5px rgb(10 16 48 / 0.35),
+    inset 0 0 90px rgb(2 10 40 / 0.5),
+    inset 0 -70px 90px rgb(2 10 40 / 0.3);
+}
+
+/* One slow gloss sheen sweep across the whole splash, timed to cross
+   while the jingle plays: a wide soft band of warm light sliding
+   left to right, like light rolling over a glossy premium cover. */
+.splash-sheen {
+  position: absolute;
+  inset: -12% -35%;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 42%,
+    rgb(255 244 200 / 0.14) 47.5%,
+    rgb(255 255 255 / 0.3) 50%,
+    rgb(255 244 200 / 0.14) 52.5%,
+    transparent 58%
+  );
+  transform: translateX(-72%) skewX(-8deg);
+  animation: splashSheen 2.7s ease-in-out 0.2s 1 both;
+}
+
+@keyframes splashSheen {
+  to {
+    transform: translateX(72%) skewX(-8deg);
+  }
+}
+
+/* Small gold ULTIMATE EDITION badge under the baked-in flame logo:
+   dark navy pill, gold frame and lettering, a gloss line along its
+   top edge, fading up into place just after the splash lands. */
+.splash-badge {
+  position: absolute;
+  left: 50%;
+  bottom: calc(34px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  padding: 7px 18px 8px;
+  border: 1px solid var(--gold-soft);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgb(16 26 64 / 0.88), rgb(6 10 34 / 0.92));
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.35),
+    0 0 18px rgb(246 196 83 / 0.35),
+    inset 0 1px 0 rgb(255 255 255 / 0.28),
+    inset 0 -8px 14px rgb(0 0 0 / 0.35);
+  color: var(--gold-hi);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.32em;
+  text-indent: 0.32em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  animation: splashBadgeIn 0.7s ease 0.45s both;
+}
+
+@keyframes splashBadgeIn {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+/* Press Start: the splash's one deliberate control, in the same
+   navy/gold language as the badge below it but sized like the
+   arcade button it is — big thumb target, chunky gold frame, a
+   slow breathing glow so it reads as "press me" without shouting.
+   It fades in as the splash mounts — it is the splash's only way
+   in and the jingle's only trigger — and rides inside the splash
+   element, so it travels with the jingle-synced animation once
+   pressed. */
+.splash-start {
+  position: absolute;
+  left: 50%;
+  bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 14px 30px;
+  border: 2px solid var(--gold-soft);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgb(20 34 78 / 0.92), rgb(6 10 34 / 0.95));
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.4),
+    0 6px 22px rgb(0 0 0 / 0.45),
+    inset 0 1px 0 rgb(255 255 255 / 0.3),
+    inset 0 -10px 18px rgb(0 0 0 / 0.4);
+  color: var(--gold-hi);
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: 0.22em;
+  text-indent: 0.22em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  animation:
+    splashStartIn 0.35s ease both,
+    splashStartPulse 1.6s ease-in-out 0.35s infinite;
+}
+
+.splash-start:active {
+  transform: translateX(-50%) scale(0.96);
+}
+
+.splash-start-tri {
+  font-size: 15px;
+  text-indent: 0;
+}
+
+@keyframes splashStartIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes splashStartPulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.4),
+      0 6px 22px rgb(0 0 0 / 0.45),
+      0 0 14px rgb(246 196 83 / 0.3),
+      inset 0 1px 0 rgb(255 255 255 / 0.3),
+      inset 0 -10px 18px rgb(0 0 0 / 0.4);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.4),
+      0 6px 22px rgb(0 0 0 / 0.45),
+      0 0 30px rgb(246 196 83 / 0.55),
+      inset 0 1px 0 rgb(255 255 255 / 0.3),
+      inset 0 -10px 18px rgb(0 0 0 / 0.4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-sheen {
+    animation: none;
+    opacity: 0;
+  }
+
+  .splash-badge {
+    animation: none;
+  }
+
+  .splash-start {
+    animation: none;
+  }
+}
+
+/* ---- Sheet, dialog, toast ---- */
+
+.hw-toast {
+  position: fixed;
+  left: 50%;
+  /* No bottom navigation bar any more, so the toast sits just above
+     the bottom edge instead of floating above a fixed tab bar. */
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  background: var(--navy);
+  color: var(--yellow);
+  padding: 9px 16px;
+  border-radius: 99px;
+  border: 1px solid color-mix(in srgb, var(--gold) 60%, transparent);
+  font-weight: 700;
+  z-index: 70;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.4);
+  max-width: 90vw;
+  text-align: center;
+  font-size: 14px;
+}
+
+.hw-sheet {
+  border-radius: 18px 18px 0 0;
+  box-shadow: 0 -4px 20px rgb(0 0 0 / 0.4);
+}
+
+.hw-dlg-box {
+  background: var(--surface);
+  border-radius: 18px;
+  padding: 18px;
+  max-width: 340px;
+  width: 100%;
+  box-shadow: 0 8px 30px rgb(0 0 0 / 0.5);
+}
+
+/* Subtle scanlines over the page, as in the original */
+/* The blue Hot Wheels pattern backdrop as its own fixed layer: the
+   compositor keeps it in place while the page scrolls over it, so
+   scrolling never repaints the cover photo (the old
+   background-attachment: fixed on the page wrapper did exactly that,
+   every frame). Same image, same cover/center framing as before. */
+.hw-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background-color: #1a7bff;
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+.scanlines {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 60;
+  background: repeating-linear-gradient(0deg, transparent 0 3px, rgb(0 0 0 / 0.055) 3px 4px);
+}
+
+/* v80: the `to` keyframe and the closing brace of this block used to
+   sit ~175 lines below the `from`, after the whole scan viewfinder
+   + recognition block — everything between was parsed as part of
+   the keyframes rule and dropped, so `.scan-view` had no
+   positioning at all and the camera view rendered in-flow. The
+   `to` and the brace now close the block here, where they belong. */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---- Scan to verify: live camera viewfinder ----
+   Full-screen dark viewfinder, Hot Wheels yellow corner brackets
+   for the scan frame, glossy red capture button, and the
+   allhotwheels record in a navy card under the frame. The view sits
+   above the verify dialog (z-80 vs z-75) and uses the same button
+   classes as the rest of the app. */
+
+.scan-view {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  background: #000;
+  color: #fff;
+}
+
+.scan-video,
+.scan-review-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.scan-video { object-fit: cover; }
+.scan-review-img { object-fit: contain; background: #000; }
+
+.scan-frame {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 20%;
+  aspect-ratio: 4 / 3;
+  pointer-events: none;
+}
+
+.scan-corner {
+  position: absolute;
+  width: 36px;
+  height: 36px;
+  border: 4px solid var(--yellow);
+}
+
+.scan-corner-tl { top: 0; left: 0; border-right: 0; border-bottom: 0; border-radius: 10px 0 0 0; }
+.scan-corner-tr { top: 0; right: 0; border-left: 0; border-bottom: 0; border-radius: 0 10px 0 0; }
+.scan-corner-bl { bottom: 0; left: 0; border-right: 0; border-top: 0; border-radius: 0 0 0 10px; }
+.scan-corner-br { bottom: 0; right: 0; border-left: 0; border-top: 0; border-radius: 0 0 10px 0; }
+
+.scan-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + 16px) 18px 28px;
+  background: linear-gradient(180deg, rgb(0 0 0 / 0.68), transparent);
+}
+
+.scan-title {
+  font-size: 21px;
+  font-weight: 800;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.75);
+}
+
+.scan-hint {
+  margin-top: 2px;
+  font-size: 13px;
+  color: rgb(255 255 255 / 0.85);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.75);
+}
+
+.scan-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 16px calc(env(safe-area-inset-bottom, 0px) + 18px);
+  background: linear-gradient(0deg, rgb(0 0 0 / 0.72), transparent);
+}
+
+.scan-crosscheck {
+  width: 100%;
+  max-width: 430px;
+  padding: 10px 12px;
+  border: 1px solid rgb(255 255 255 / 0.28);
+  border-radius: 12px;
+  background: rgb(10 22 52 / 0.85);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.scan-crosscheck-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--yellow);
+}
+
+.scan-crosscheck-line { margin-top: 3px; font-weight: 600; }
+.scan-crosscheck-note { margin-top: 3px; font-size: 12px; color: rgb(255 255 255 / 0.72); }
+
+.scan-capture {
+  width: 78px;
+  height: 78px;
+  border: 4px solid #fff;
+  border-radius: 50%;
+  background-color: var(--accent);
+  background-image: radial-gradient(circle at 35% 30%, rgb(255 255 255 / 0.45), rgb(255 255 255 / 0.05) 55%, rgb(0 0 0 / 0.25));
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.5);
+  display: grid;
+  place-items: center;
+  transition: transform 0.15s ease, filter 0.2s ease;
+}
+
+.scan-capture:active { transform: scale(0.92); }
+.scan-capture:disabled { opacity: 0.45; }
+
+/* ---- Real-Time Recognition Bot ----
+   Live-mode verdict banner + in-flow camera box (the Recognition tab
+   is a normal tab, not a full-screen overlay like the scan view). */
+.recog-video-box {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #000;
+}
+
+.recog-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.recog-verdict {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.recog-verdict-real {
+  border: 2px solid var(--green);
+  color: var(--green);
+}
+
+.recog-verdict-ingame {
+  border: 2px solid var(--accent);
+  color: var(--accent);
+}
+
+.recog-verdict-off {
+  border: 2px dashed var(--dim);
+  color: var(--dim);
+}
+
+.scan-capture-dot {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgb(0 0 0 / 0.15);
+}
+
+/* ---- Premium "Ultimate Edition" layer ----
+   Gold + gloss over the original blue/flame style. Everything here
+   is additive: new classes and premium variants only, so the rest of
+   the book keeps its original look. Gold comes from the --gold /
+   --gold-hi / --gold-soft tokens (deep gold on light panels, bright
+   gold on dark ones, soft gold for glows on the navy sidebar). */
+
+@media (hover: hover) {
+  .hw-btn:hover { filter: brightness(1.08); }
+  .nv:hover { background-color: rgb(255 255 255 / 0.07); }
+  .yc:hover { background: #1d2c5f; }
+  .show-tile:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.14);
+  }
+}
+
+/* Each tab fades/rises in as one view when it is opened. v80: fill
+   `backwards`, not `both` — `both` holds the animation's transform
+   on this wrapper forever (computed `matrix(1, 0, 0, 1, 0, 0)`),
+   which makes the wrapper the containing block for every `fixed`
+   sheet inside the view, so the sheet opened at the bottom of the
+   whole list instead of on screen. Sheets are portaled to <body>
+   now (see sheet-portal.tsx); this keeps the wrapper from ever
+   trapping a fixed descendant again. */
+.view-anim { animation: fadeUp 0.32s ease backwards; }
+
+/* Home panels rise in one after another instead of all at once. */
+.stagger > *:nth-child(2) { animation-delay: 0.05s; }
+.stagger > *:nth-child(3) { animation-delay: 0.1s; }
+.stagger > *:nth-child(4) { animation-delay: 0.15s; }
+.stagger > *:nth-child(5) { animation-delay: 0.2s; }
+.stagger > *:nth-child(6) { animation-delay: 0.25s; }
+.stagger > *:nth-child(7) { animation-delay: 0.3s; }
+.stagger > *:nth-child(8) { animation-delay: 0.35s; }
+
+/* Gold-trimmed premium panel (Home showcase hero): the panel keeps
+   its surface and shape, but the red left edge becomes a gold one,
+   a fine gold line frames the rest, and a slow gloss sweep crosses
+   it every few seconds. */
+.pn-premium {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent);
+  border-left: 4px solid var(--gold);
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--gold) 10%, transparent), transparent 55%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 10px 28px rgb(0 0 0 / 0.3);
+}
+
+.pn-premium::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 250%;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 0.13) 48%, transparent 62%);
+  /* Same gloss sweep as before, but slid with transform (compositor)
+     instead of background-position (repaint every frame): the layer
+     is 250% wide like the old background-size, and the translate
+     range puts the bright band at the same off-screen start/end
+     points, on the same 5.5 s timing with the same long pause. */
+  transform: translateX(-72%);
+  animation: sheen 5.5s ease-in-out infinite;
+}
+
+@keyframes sheen {
+  0%, 55% { transform: translateX(-72%); }
+  90%, 100% { transform: translateX(72%); }
+}
+
+/* Gold frame for the tappable Next hunt / Next badge cards. */
+.gold-ring {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.3),
+    0 0 0 1px color-mix(in srgb, var(--gold) 55%, transparent),
+    0 6px 18px rgb(0 0 0 / 0.25);
+}
+
+.show-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+  padding: 3px 9px;
+  border-radius: 99px;
+}
+
+.ring-glow { filter: drop-shadow(0 4px 10px rgb(237 164 23 / 0.35)); }
+
+/* Stat tiles inside the showcase hero: deeper navy, a gloss top
+   edge, and gold numbers. Scoped to .showcase so the plain .st
+   tiles elsewhere keep their original look. */
+.showcase .st {
+  background: linear-gradient(180deg, #22336b, #141f42);
+  border: 1px solid rgb(255 255 255 / 0.06);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 2px 6px rgb(0 0 0 / 0.25);
+}
+
+.showcase .st b { color: var(--gold-hi); }
+
+/* Photo showcase grid (Treasure Hunts + Favorites on Home): navy
+   tiles like the car tiles, cover photo on top, name and tag
+   below. Super Treasure Hunts get the gold frame and glow. */
+.show-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 4px;
+}
+
+@media (min-width: 640px) {
+  .show-grid { grid-template-columns: repeat(4, 1fr); }
+}
+
+.show-tile {
+  background: #16224d;
+  color: #f2f5ff;
+  border: 1px solid rgb(255 255 255 / 0.07);
+  border-radius: 12px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-align: left;
+  min-width: 0;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
+  transition: transform 0.15s ease, box-shadow 0.2s ease;
+}
+
+.show-tile:active { transform: scale(0.96); }
+
+.show-tile .show-photo {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 8px;
+  display: block;
+}
+
+.show-tile .show-ph {
+  aspect-ratio: 1;
+  border-radius: 8px;
+  background: #0e1738;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.show-tile .show-ph img {
+  width: 70%;
+  height: 70%;
+  object-fit: contain;
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+
+.show-tile-name {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.show-tile .tag { align-self: flex-start; }
+
+.show-tile-sth {
+  border-color: var(--gold-soft);
+  box-shadow: 0 0 0 1px var(--gold-soft), 0 0 14px rgb(246 196 83 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.15);
+}
+
+/* Sidebar premium block under the logo: gold "Ultimate Edition"
+   badge plus the headline garage numbers, always live. */
+.sb-premium {
+  margin: 10px 16px 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: linear-gradient(160deg, rgb(246 196 83 / 0.16), rgb(246 196 83 / 0.05));
+  border: 1px solid color-mix(in srgb, var(--gold-soft) 55%, transparent);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.15);
+}
+
+.sb-premium-badge {
+  display: block;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 1.5px;
+  font-size: 13px;
+  color: var(--gold-hi);
+  text-transform: uppercase;
+}
+
+.sb-premium-stats {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #cdd8ff;
+}
+
+.sb-drive {
+  padding: 0 16px;
+  color: var(--gold-hi);
+  font-style: italic;
+  font-weight: 800;
+  letter-spacing: 2px;
+  text-shadow: 0 0 14px rgb(246 196 83 / 0.35);
+}
+
+/* ---- Points & Rewards ----
+   Profile-photo frames (level unlocks + Rewards Shop buys) are worn
+   by adding one of these classes to the round avatar element: they
+   only restyle the border and glow, so the photo itself is untouched.
+   The same classes dress the small preview circles on the Rewards
+   page (.reward-frame-preview), so what Anthony picks is exactly
+   what his profile shows. */
+.frame-flame {
+  border-color: #ff7a00 !important;
+  box-shadow: 0 0 0 3px #e0191f, 0 0 18px rgb(255 90 0 / 0.55);
+}
+
+.frame-blue {
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 0 3px #1a7bff, 0 0 16px rgb(26 123 255 / 0.5);
+}
+
+.frame-gold {
+  border-color: var(--gold-soft) !important;
+  box-shadow: 0 0 0 3px var(--gold), 0 0 18px rgb(246 196 83 / 0.5);
+}
+
+.frame-legend {
+  border-color: var(--gold-hi) !important;
+  box-shadow: 0 0 0 3px var(--gold), 0 0 0 6px #e0191f, 0 0 26px rgb(246 196 83 / 0.65);
+}
+
+.frame-electric {
+  border-color: #7dd3fc !important;
+  box-shadow: 0 0 0 3px #2563eb, 0 0 22px rgb(56 189 248 / 0.7);
+}
+
+.frame-inferno {
+  border-color: #ffb020 !important;
+  box-shadow: 0 0 0 3px #ff5a00, 0 0 0 6px #b3001b, 0 0 26px rgb(255 90 0 / 0.7);
+}
+
+.frame-24k {
+  border-color: var(--gold-hi) !important;
+  box-shadow: 0 0 0 4px var(--gold-soft), 0 0 30px rgb(255 233 163 / 0.8);
+}
+
+/* The worn title under the collector's name (profile + Rewards). */
+.reward-title-line {
+  color: var(--gold);
+  font-weight: 800;
+  font-style: italic;
+  font-size: 15px;
+}
+
+/* Small round frame swatch on the Rewards page: navy disc with the
+   frame class applied, so each frame previews on the list itself. */
+.reward-frame-preview {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 3px solid var(--border);
+  background: #16224d;
+  color: #f2f5ff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 900;
+  font-style: italic;
+}
+
+/* One Rewards Shop card: icon, optional frame swatch, name, kind,
+   and the buy / owned control, on the standard surface panel look. */
+.reward-shop-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.reward-shop-card .reward-frame-preview {
+  margin-top: 6px;
+  width: 34px;
+  height: 34px;
+  font-size: 10px;
+}
+
+/* ---- Diagnostics ----
+   Read-only live numbers: label on the left, value on the right,
+   one hairline between rows so the page scans like a checklist. */
+.diag-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+}
+.diag-row:last-child { border-bottom: 0; }
+.diag-label { font-size: 14px; font-weight: 600; color: var(--dim); }
+.diag-value { font-size: 14px; font-weight: 800; text-align: right; overflow-wrap: anywhere; }
+
+/* ---- Performance Test (inside Diagnostics) ----
+   The probe renders the real Cars list / Gallery off-screen so the
+   browser does the full layout and paint work being timed: fixed far
+   left and visibility hidden, never display:none. Result badges keep
+   the verdict readable at a glance in both light and dark mode. */
+.perf-probe {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  width: min(100vw, 768px);
+  visibility: hidden;
+  pointer-events: none;
+}
+.perf-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+.perf-badge--fast { background: rgba(23, 163, 74, 0.16); color: #17a34a; }
+.perf-badge--ok { background: rgba(230, 126, 0, 0.18); color: #c77400; }
+.perf-badge--slow { background: rgba(220, 38, 38, 0.15); color: #dc2626; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}

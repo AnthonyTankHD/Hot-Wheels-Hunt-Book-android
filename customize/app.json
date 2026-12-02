@@ -1,0 +1,12 @@
+{
+  "_help": "appName shows under the icon. appId is the app's permanent ID (changing it makes Android treat it as a different app). iconBackground is the color behind the icon. colors change the look of the whole app; leave one out to keep it as is.",
+  "appName": "Hot Wheels Hunt Book",
+  "appId": "com.huntbook.hotwheels",
+  "iconBackground": "#0b3d91",
+  "colors": {
+    "background": "#1a7bff",
+    "accent": "#e0191f",
+    "navy": "#14204a",
+    "yellow": "#ffd400"
+  }
+}

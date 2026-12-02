@@ -31,3 +31,5 @@ Thumbs.db
 # Android build
 android/
 client/dist-android/
+dist-android/
+*.log

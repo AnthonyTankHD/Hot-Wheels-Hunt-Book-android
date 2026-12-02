@@ -1,0 +1,30 @@
+{
+  "task": "irl-vs-ingame",
+  "input": [
+    64,
+    64,
+    3
+  ],
+  "labels": [
+    "real",
+    "ingame"
+  ],
+  "threshold": 0.65,
+  "val_accuracy": 0.9828,
+  "val_confusion": {
+    "tp_ingame_caught": 8,
+    "fn_ingame_missed": 0,
+    "tn_real_passed": 49,
+    "fp_real_flagged": 1
+  },
+  "val_size": 58,
+  "train_size": 138,
+  "val_misses": [
+    {
+      "file": "musclespeeder_1.jpg",
+      "true": "irl",
+      "p_ingame": 0.689
+    }
+  ],
+  "experimental": false
+}

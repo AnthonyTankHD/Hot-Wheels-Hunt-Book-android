@@ -1,0 +1,251 @@
+{
+  "_help": "Tags are the little pills on each car. 'code' is one character; 'label' is the word you type in the tags column of cars.csv; 'style' picks the pill color (p1 p2 pD pF pR pY pC). filters are the buttons above the car list: [code, label]. A code of 1 matches every car tagged U1, and two codes like 1P need both. Keep the first six filters (all, miss, own, fav, th, unv) \u2014 the app uses them.",
+  "tags": {
+    "1": {
+      "label": "U1",
+      "style": "p1"
+    },
+    "2": {
+      "label": "U2",
+      "style": "p2"
+    },
+    "D": {
+      "label": "DLC",
+      "style": "pD"
+    },
+    "F": {
+      "label": "FC",
+      "style": "pF"
+    },
+    "R": {
+      "label": "RUSH",
+      "style": "pR"
+    },
+    "a": {
+      "label": "2015",
+      "style": "pY"
+    },
+    "b": {
+      "label": "2016",
+      "style": "pY"
+    },
+    "c": {
+      "label": "2017",
+      "style": "pY"
+    },
+    "d": {
+      "label": "2018",
+      "style": "pY"
+    },
+    "e": {
+      "label": "2019",
+      "style": "pY"
+    },
+    "f": {
+      "label": "2020",
+      "style": "pY"
+    },
+    "g": {
+      "label": "2021",
+      "style": "pY"
+    },
+    "h": {
+      "label": "2022",
+      "style": "pY"
+    },
+    "i": {
+      "label": "2023",
+      "style": "pY"
+    },
+    "j": {
+      "label": "2024",
+      "style": "pY"
+    },
+    "k": {
+      "label": "2025",
+      "style": "pY"
+    },
+    "l": {
+      "label": "2026",
+      "style": "pY"
+    },
+    "m": {
+      "label": "2027",
+      "style": "pY"
+    },
+    "S": {
+      "label": "STH",
+      "style": "pY"
+    },
+    "X": {
+      "label": "Showcase",
+      "style": "pY"
+    },
+    "M": {
+      "label": "Mainline",
+      "style": "pY"
+    },
+    "C": {
+      "label": "Disney",
+      "style": "pY"
+    }
+  },
+  "hiddenTags": {
+    "P": "U1-DLC",
+    "Q": "U2-DLC",
+    "T": "RUSH-DLC"
+  },
+  "filters": [
+    [
+      "all",
+      "All"
+    ],
+    [
+      "miss",
+      "Missing"
+    ],
+    [
+      "own",
+      "Owned"
+    ],
+    [
+      "fav",
+      "Favorites"
+    ],
+    [
+      "th",
+      "TH owned"
+    ],
+    [
+      "unv",
+      "Needs a photo"
+    ],
+    [
+      "1",
+      "Unleashed 1"
+    ],
+    [
+      "1P",
+      "Unleashed 1 DLC"
+    ],
+    [
+      "2",
+      "Unleashed 2"
+    ],
+    [
+      "2Q",
+      "Unleashed 2 DLC"
+    ],
+    [
+      "D",
+      "DLC"
+    ],
+    [
+      "F",
+      "Fantasy"
+    ],
+    [
+      "R",
+      "Infinite Rush"
+    ],
+    [
+      "RT",
+      "Infinite Rush DLC"
+    ],
+    [
+      "a",
+      "2015 Mainline"
+    ],
+    [
+      "b",
+      "2016 Mainline"
+    ],
+    [
+      "c",
+      "2017 Mainline"
+    ],
+    [
+      "d",
+      "2018 Mainline"
+    ],
+    [
+      "e",
+      "2019 Mainline"
+    ],
+    [
+      "f",
+      "2020 Mainline"
+    ],
+    [
+      "g",
+      "2021 Mainline"
+    ],
+    [
+      "h",
+      "2022 Mainline"
+    ],
+    [
+      "i",
+      "2023 Mainline"
+    ],
+    [
+      "j",
+      "2024 Mainline"
+    ],
+    [
+      "k",
+      "2025 Mainline"
+    ],
+    [
+      "l",
+      "2026 Mainline"
+    ],
+    [
+      "m",
+      "2027 Mainline"
+    ],
+    [
+      "M",
+      "Mainline"
+    ],
+    [
+      "S",
+      "Super Treasure Hunts"
+    ],
+    [
+      "X",
+      "Other 2026\u201327 Releases"
+    ],
+    [
+      "C",
+      "Disney Cars"
+    ]
+  ],
+  "gameRosterTotals": {
+    "1": 157,
+    "2": 199,
+    "R": 150
+  },
+  "gameDlcFilters": {
+    "1": "1P",
+    "2": "2Q",
+    "R": "RT"
+  },
+  "quotes": [
+    "The next casting is out there. Go find it.",
+    "Check every peg. The best finds hide on the bottom row.",
+    "Every collection starts with one car. Yours is already big. Make it bigger.",
+    "Flip the card. Look for the flame circle. Treasure Hunts reward the curious.",
+    "Be early, be patient, be thorough. Then grab the one nobody saw.",
+    "A full checklist is built one hunt at a time. Plan your next one today.",
+    "Spectraflame paint and Real Riders tires mean a Super Treasure Hunt. Keep your eyes sharp.",
+    "Missing cars are just future finds. Go get them."
+  ],
+  "pledgeLines": [
+    "I will check every peg, even the picked-over ones",
+    "I will flip cards and look for the flame-circle Treasure Hunt mark",
+    "I will look for Spectraflame paint and Real Riders tires",
+    "I will plan my hunt days and bring this app",
+    "I will keep hunting until the checklist is full"
+  ]
+}

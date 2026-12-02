@@ -1,0 +1,160 @@
+// Firestore security rules for the online Chat Rooms.
+//
+// Publish these in the Firebase console: Firestore Database -> Rules
+// -> paste -> Publish. Without them, the Chat Rooms view cannot read
+// or write anything (the app shows a permission error instead).
+//
+// What they allow, and nothing more:
+//   - Signed-in users can read rooms and their messages.
+//   - Signed-in users can send messages (500 characters max, and the
+//     message must be stamped with their own uid — nobody can post
+//     as someone else). A new message starts with no likes.
+//   - Signed-in users can like a message (and unlike it again), but
+//     only their own like: a like update may change nothing but the
+//     likedBy map, and inside it only the requester's own uid entry.
+//     Creates, deletes, and every other message update stay denied.
+//   - Signed-in users can create rooms. Only the collector who made
+//     a room can delete it; preset rooms (General, Trading, Show Off,
+//     Treasure Hunts) can never be deleted from the app.
+//   - Nobody can edit a message's text or a room after it is written.
+//   - Signed-out users can read and write nothing.
+//   - No other collection exists for this app in Firestore, so
+//     everything else is denied by the final catch-all rule.
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwnMessage() {
+      return request.resource.data.uid == request.auth.uid;
+    }
+
+    // A like update may change nothing but the likedBy map, and
+    // inside it only the requester's own uid entry. Rules have no
+    // lambdas, so likedBy is a map (uid -> display name) rather
+    // than a list — the map diff can name the one affected uid.
+    function likeOnlyUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likedBy'])
+        && request.resource.data.text == resource.data.text
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.displayName == resource.data.displayName
+        && request.resource.data.createdAt == resource.data.createdAt
+        && onlyOwnLikeChanged();
+    }
+
+    function onlyOwnLikeChanged() {
+      let before = resource.data.get('likedBy', {});
+      let after = request.resource.data.get('likedBy', {});
+      let d = after.diff(before);
+      // Exactly one uid entry affected, and it must be yours: nobody
+      // can add, remove, or rewrite anyone else's like, or wipe the
+      // whole list. Your own new entry must carry a display name.
+      return d.affectedKeys().size() == 1
+        && d.affectedKeys().hasOnly([request.auth.uid])
+        && (d.addedKeys().size() == 0 || after[request.auth.uid] is string)
+        && (d.changedKeys().size() == 0 || after[request.auth.uid] is string);
+    }
+
+    match /rooms/{roomId} {
+      // Anyone signed in can see the room list.
+      allow read: if signedIn();
+
+      // Any signed-in user can make a room. The room must carry the
+      // creator's uid and a name (1-60 characters).
+      allow create: if signedIn()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 60;
+
+      // Only the collector who made a room can delete it, and the
+      // four preset rooms can never be deleted.
+      allow delete: if signedIn()
+        && resource.data.createdBy == request.auth.uid
+        && resource.data.preset != true;
+
+      // Rooms are never edited after they are made.
+      allow update: if false;
+
+      match /messages/{messageId} {
+        // Signed-in users can read the messages in a room.
+        allow read: if signedIn();
+
+        // Signed-in users can send a message, stamped with their own
+        // uid, at most 500 characters. It starts with no likes —
+        // likes can only be added afterwards, one per collector.
+        allow create: if signedIn()
+          && isOwnMessage()
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1
+          && request.resource.data.text.size() <= 500
+          && (!('likedBy' in request.resource.data) || request.resource.data.likedBy == {});
+
+        // Messages are never deleted, and never edited — except a
+        // like toggle, which may only touch your own like entry.
+        allow update: if signedIn() && likeOnlyUpdate();
+        allow delete: if false;
+      }
+    }
+
+    // Cashable-points ledger (points-to-cash Phase 1, Nov 28 2026).
+    //
+    // The ledger is server-only: the Cloud Functions in functions/
+    // write it through the Admin SDK. Clients can read their own
+    // balance, ledger entries, earn records, and cash-out requests —
+    // and write NOTHING here. A direct client write to any of these
+    // collections is denied, which is the point: cashable points
+    // cannot be invented on the phone.
+    //   - cashable_balances/{uid}: your cashable balance.
+    //   - cashable_ledger/{entryId}: your audit trail.
+    //   - cashable_earns/{id}: your once-per-car earn records.
+    //   - cashable_cashouts/{requestId}: your held cash-out requests.
+    //   - cashable_photo_hashes/{hash}: no client access at all — the
+    //     hash list is how the server spots one photo used twice.
+    //   - cashable_periods/{id}: no client access at all — the daily /
+    //     monthly cap accounting.
+    //   - cashable_config/global: no client access at all — the pilot
+    //     switch (enabled + pilot allowlist), set in the console.
+    match /cashable_balances/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    match /cashable_ledger/{entryId} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+      allow write: if false;
+    }
+
+    match /cashable_earns/{earnId} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+      allow write: if false;
+    }
+
+    match /cashable_cashouts/{requestId} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+      allow write: if false;
+    }
+
+    match /cashable_photo_hashes/{hash} {
+      allow read, write: if false;
+    }
+
+    match /cashable_periods/{periodId} {
+      allow read, write: if false;
+    }
+
+    match /cashable_config/{docId} {
+      allow read, write: if false;
+    }
+
+    // Everything else in this database: denied.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

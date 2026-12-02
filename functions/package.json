@@ -1,0 +1,26 @@
+{
+  "name": "hot-wheels-hunt-book-functions",
+  "description": "Cloud Functions for the Hot Wheels Hunt Book Android app — Phase 1: server-only cashable-points ledger for points-to-cash.",
+  "private": true,
+  "type": "commonjs",
+  "engines": {
+    "node": "22"
+  },
+  "main": "lib/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "bun test src/ledger.test.ts",
+    "serve": "firebase emulators:start --only functions,firestore",
+    "deploy": "firebase deploy --only functions,firestore:rules"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.4.0",
+    "firebase-functions": "^6.4.0"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase": "^13.4.0",
+    "typescript": "5.6.3"
+  }
+}

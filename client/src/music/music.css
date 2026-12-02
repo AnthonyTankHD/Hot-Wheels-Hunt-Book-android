@@ -1,0 +1,134 @@
+/* Music screens. Colors match the app's dark panels. */
+.mh-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mh-nav { display: flex; gap: 6px; overflow-x: auto; margin: 10px -4px 8px; padding: 2px 4px; scrollbar-width: none; }
+.mh-nav::-webkit-scrollbar { display: none; }
+.mh-pill { flex: none; border: 1px solid #33427a; background: #16224d; color: #cdd6f4; border-radius: 999px; padding: 7px 14px; font-weight: 700; font-size: 14px; }
+.mh-pill-on { background: #e0191f; border-color: #e0191f; color: #fff; }
+.mh-tools { display: flex; gap: 8px; margin: 8px 0; align-items: center; }
+.mh-input { flex: 1; min-width: 0; background: #0f1838; color: #f2f5ff; border: 1px solid #33427a; border-radius: 10px; padding: 10px 12px; font-size: 16px; }
+.mh-select { flex: none; width: auto; }
+.mh-actions { display: flex; gap: 8px; margin: 8px 0 4px; }
+.mh-note { margin: 8px 0; padding: 8px 10px; border-radius: 10px; background: #2a1a2e; color: #ffd4d4; font-size: 14px; }
+.mh-h3 { margin: 14px 0 4px; font-size: 18px; font-weight: 800; color: #f2f5ff; }
+.mh-back { background: none; border: 0; color: #ffd400; font-weight: 700; font-size: 15px; padding: 6px 0; }
+.mh-empty { text-align: center; padding: 18px 6px; display: grid; gap: 14px; justify-items: center; color: #cdd6f4; }
+.mh-list { list-style: none; margin: 8px 0 0; padding: 0; display: block; }
+.mh-row { display: flex; align-items: center; border-radius: 10px; height: 62px; box-sizing: border-box; overflow: hidden; }
+/* The Music panel does not fade/slide in: a very tall animated panel was flashing dark on some phones. */
+.pn.mh-panel { animation: none; transition: none; }
+/* Orange track edge on the playing song's row, in the Music lists too. */
+.mh-row-on { background: #1f2d66; border-left: 4px solid #ff7a00; }
+.mh-row-main { height: 100%; flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; background: none; border: 0; color: inherit; text-align: left; padding: 6px 4px; }
+.mh-row-text { flex: 1; min-width: 0; display: grid; }
+.mh-row-title { font-weight: 700; color: #f2f5ff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mh-row-sub { font-size: 13px; color: #9fb0e0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mh-row-time { font-size: 13px; color: #9fb0e0; flex: none; }
+.mh-row-more { flex: none; background: none; border: 0; color: #cdd6f4; font-size: 22px; padding: 8px 12px; }
+.mh-badge { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 6px; background: #33427a; color: #ffd400; font-size: 11px; font-weight: 800; }
+.mh-art { flex: none; width: 48px; height: 48px; border-radius: 8px; overflow: hidden; background: #16224d; display: grid; place-items: center; font-size: 22px; }
+.mh-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mh-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 10px; }
+.mh-card { background: none; border: 0; color: inherit; text-align: left; display: grid; gap: 4px; min-width: 0; padding: 0; }
+.mh-card .mh-row-title, .mh-card .mh-row-sub { display: block; }
+.mh-card-art { width: 100%; height: auto; aspect-ratio: 1 / 1; font-size: 40px; }
+.mh-card-wide { background: #16224d; border-radius: 12px; padding: 12px; margin: 10px 0; display: grid; gap: 8px; }
+.mh-progress { width: 100%; height: 10px; }
+.mh-sheet-back { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 70; display: flex; align-items: flex-end; justify-content: center; }
+.mh-sheet { width: 100%; max-width: 520px; background: #101a3d; border-radius: 16px 16px 0 0; padding: 14px 14px calc(14px + env(safe-area-inset-bottom)); display: grid; gap: 6px; max-height: 80vh; overflow-y: auto; }
+.mh-sheet button, .mh-sheet a { display: block; width: 100%; text-align: left; background: #16224d; color: #f2f5ff; border: 0; border-radius: 10px; padding: 13px 14px; font-weight: 700; font-size: 16px; text-decoration: none; }
+.mh-sheet .mh-tools button { width: auto; }
+.mh-sheet-title { color: #f2f5ff; font-weight: 800; padding: 2px 4px 8px; overflow-wrap: anywhere; }
+.mh-sheet .mh-sheet-cancel { background: none; color: #ffd400; text-align: center; }
+
+/* Beat That! badge by the Music title */
+.mh-beatthat { display: inline-block; background: linear-gradient(90deg, #e0191f, #ff7a00); color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; border-radius: 999px; padding: 3px 9px; vertical-align: middle; margin-left: 6px; }
+
+/* mini player */
+.mp-spacer { height: calc(72px + env(safe-area-inset-bottom)); }
+.mp-bar { position: fixed; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 40; display: flex; align-items: center; background: #101a3d; border: 1px solid #33427a; border-radius: 14px; overflow: hidden; box-shadow: 0 6px 18px rgba(0,0,0,.45); }
+.mp-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; background: none; border: 0; color: inherit; text-align: left; padding: 8px; }
+.mp-art { width: 44px; height: 44px; }
+.mp-btn { flex: none; background: none; border: 0; color: #f2f5ff; font-size: 22px; width: 46px; height: 56px; }
+.mp-progress { position: absolute; left: 0; bottom: 0; height: 3px; background: #e0191f; }
+
+/* now playing sheet */
+.np { position: fixed; inset: 0; z-index: 60; background: linear-gradient(#16224d, #0b1230); color: #f2f5ff; display: flex; flex-direction: column; padding: calc(12px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom)); overflow-y: auto; }
+/* Beat That theme: checkered start-line strip across the top of the
+   now-playing box, over a flame line. */
+.np-checker { margin: calc(-12px - env(safe-area-inset-top)) -18px 12px; height: 16px; background: repeating-conic-gradient(#111 0% 25%, #f2f5ff 0% 50%) 0 0 / 16px 16px; border-bottom: 3px solid #e0191f; border-image: linear-gradient(90deg, #e0191f, #ff7a00, #ffd400, #ff7a00, #e0191f) 1; }
+.np-top { display: flex; align-items: center; justify-content: space-between; }
+.np-label { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #ffd400; }
+.np-close { background: none; border: 0; color: #f2f5ff; font-size: 26px; width: 44px; height: 44px; }
+.np-art { width: min(78vw, 340px); height: min(78vw, 340px); margin: 18px auto 14px; border-radius: 16px; font-size: 90px; }
+.np-title { font-size: 22px; font-weight: 800; text-align: center; overflow-wrap: anywhere; }
+.np-artist { text-align: center; color: #9fb0e0; margin-top: 2px; }
+.np-error { text-align: center; color: #ffb4b4; margin-top: 8px; }
+.np-seek { display: flex; align-items: center; gap: 10px; margin-top: 2px; font-size: 13px; color: #9fb0e0; }
+.np-seek input { flex: 1; accent-color: #e0191f; }
+.np-controls { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
+.np-controls button { background: none; border: 0; color: #f2f5ff; font-size: 26px; width: 52px; height: 52px; border-radius: 26px; }
+.np-controls .np-play { background: #e0191f; font-size: 28px; width: 64px; height: 64px; border-radius: 32px; }
+.np-controls .np-on { background: #33427a; }
+.np-extras { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 16px; }
+.np-extras button, .np-extras a { background: #16224d; color: #f2f5ff; border: 1px solid #33427a; border-radius: 999px; padding: 8px 14px; font-weight: 700; font-size: 14px; text-decoration: none; }
+/* Beat That theme: one tidy control deck holding seek + transport + volume. */
+.np-deck { background: #101a3d; border: 1px solid #33427a; border-radius: 16px; padding: 12px 14px; margin-top: 16px; display: grid; gap: 6px; }
+.np-volume { display: flex; align-items: center; gap: 10px; font-size: 13px; color: #9fb0e0; }
+.np-volume input { flex: 1; accent-color: #ff7a00; }
+/* Playlist section header in the Now Playing sheet, with the song count. */
+.np-queue-head { display: flex; align-items: baseline; justify-content: space-between; margin-top: 16px; }
+.np-queue-head h3 { font-size: 16px; font-weight: 800; color: #f2f5ff; margin: 0; }
+.np-queue-head span { font-size: 13px; color: #9fb0e0; }
+.np-queue { list-style: none; margin: 14px 0 0; padding: 0; flex: 1; overflow-y: auto; display: grid; gap: 2px; align-content: start; }
+.np-queue li { display: flex; align-items: center; border-radius: 10px; box-sizing: border-box; }
+.np-queue li > button:first-child { flex: 1; min-width: 0; display: grid; text-align: left; background: none; border: 0; color: inherit; padding: 8px 6px; }
+/* Orange track edge on the playing song's row. */
+.np-queue-on { background: #1f2d66; border-left: 4px solid #ff7a00; }
+.np-extras .np-on-pill { background: #e0191f; border-color: #e0191f; }
+
+.np-logbox { flex: 1; display: grid; gap: 8px; margin-top: 12px; min-height: 0; }
+.np-log { width: 100%; height: 100%; min-height: 220px; background: #0b1230; color: #cdd6f4; border: 1px solid #33427a; border-radius: 10px; padding: 8px; font: 11px/1.35 monospace; resize: none; }
+.np-logbox button { background: #16224d; color: #f2f5ff; border: 1px solid #33427a; border-radius: 999px; padding: 8px 14px; font-weight: 700; }
+
+/* Samsung Music format (v81): text tabs, sort row, smart cards, A–Z rail. */
+.mh-stabs { display: flex; gap: 22px; overflow-x: auto; margin: 10px -4px 8px; padding: 2px 4px; scrollbar-width: none; align-items: baseline; }
+.mh-stabs::-webkit-scrollbar { display: none; }
+.mh-stab { flex: none; background: none; border: 0; color: #9fb0e0; font-size: 17px; font-weight: 600; padding: 4px 0; }
+.mh-stab-on { color: #f2f5ff; font-size: 24px; font-weight: 800; }
+.mh-sortrow { display: flex; align-items: center; gap: 8px; width: 100%; background: none; border: 0; color: #cdd6f4; font-size: 16px; font-weight: 700; padding: 8px 4px; text-align: left; }
+.mh-sort-hint { color: #9fb0e0; font-weight: 400; }
+.mh-smart-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 6px 0 4px; }
+.mh-smart-card { background: none; border: 0; color: inherit; text-align: left; display: grid; gap: 4px; min-width: 0; padding: 0; }
+.mh-smart-art { width: 100%; height: auto; aspect-ratio: 1 / 1; border-radius: 14px; font-size: 44px; }
+.mh-smart-name { font-weight: 700; color: #f2f5ff; font-size: 16px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mh-smart-count { font-size: 13px; color: #9fb0e0; text-align: center; }
+/* Flame logo as the placeholder where a playlist has no art: contained,
+   not cropped, inside the art box. */
+.mh-art img.mh-flame-img { width: 72%; height: 72%; object-fit: contain; }
+.mh-pl-wrap { display: flex; gap: 4px; align-items: flex-start; }
+.mh-pl-list { flex: 1; min-width: 0; }
+.mh-az-rail { position: sticky; top: 90px; flex: none; display: grid; gap: 1px; padding: 8px 2px; background: rgba(22, 34, 77, .7); border-radius: 999px; }
+.mh-az-btn { background: none; border: 0; color: #cdd6f4; font-size: 12px; font-weight: 700; width: 20px; height: 20px; padding: 0; }
+.mh-row-count { font-size: 14px; color: #9fb0e0; flex: none; }
+.mh-detail-head { display: flex; align-items: center; gap: 8px; }
+.mh-detail-head .mh-h3 { flex: 1; min-width: 0; }
+.mh-fav-btn { flex: none; background: none; border: 0; color: #ffd400; font-size: 26px; width: 44px; height: 44px; }
+
+/* playback stage: Cover Art / Visualizer toggle + logo visualizer */
+.np-stage-toggle { display: flex; gap: 8px; justify-content: center; margin-top: 14px; }
+.np-stage-toggle button { background: #16224d; color: #f2f5ff; border: 1px solid #33427a; border-radius: 999px; padding: 8px 16px; font-weight: 700; font-size: 14px; }
+.np-stage-toggle .np-stage-on { background: #e0191f; border-color: #e0191f; color: #fff; }
+.np-stage { width: min(78vw, 340px); margin: 14px auto; cursor: pointer; }
+.np-stage:focus-visible { outline: 2px solid #ffd400; border-radius: 16px; }
+.np-stage .np-art { width: 100%; height: min(78vw, 340px); margin: 0; }
+.mh-art img.np-art-logo { width: 62%; height: auto; object-fit: contain; }
+.np-viz-stage { position: relative; width: 100%; aspect-ratio: 1 / 1; border-radius: 16px; overflow: hidden; background: #0b1230; }
+/* Flame Spectrum stage stays near-black so the ring burns bright. */
+.np-viz-stage-spectrum { background: #050505; }
+.np-viz-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.np-viz-logo-wrap { position: absolute; left: 50%; top: 50%; width: 52%; transform: translate(-50%, -50%); pointer-events: none; }
+.np-viz-logo { width: 100%; height: auto; display: block; }
+.np-viz-hint { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; color: #cdd6f4; font-size: 13px; font-weight: 700; text-shadow: 0 1px 4px rgba(0,0,0,.8); pointer-events: none; }
+.np-viz-modes { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
+.np-viz-modes button { background: #16224d; color: #f2f5ff; border: 1px solid #33427a; border-radius: 999px; padding: 6px 14px; font-weight: 700; font-size: 13px; }
+.np-viz-modes .np-viz-on { background: #e0191f; border-color: #e0191f; color: #fff; }
