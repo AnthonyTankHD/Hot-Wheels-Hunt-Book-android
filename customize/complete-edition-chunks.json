@@ -1,0 +1,152 @@
+[
+ {
+  "chunk": 1,
+  "castings": 207,
+  "raw_rows": 2443,
+  "collapsed_variants": 2036,
+  "already_represented": 305,
+  "new_entries": 1731,
+  "from": "\"flamin\" frank pedgregon's fiat coupe dragster",
+  "to": "'57 roadster"
+ },
+ {
+  "chunk": 2,
+  "castings": 168,
+  "raw_rows": 2476,
+  "collapsed_variants": 1964,
+  "already_represented": 262,
+  "new_entries": 1702,
+  "from": "'57 t-bird",
+  "to": "'69 dodge daytona"
+ },
+ {
+  "chunk": 3,
+  "castings": 233,
+  "raw_rows": 2497,
+  "collapsed_variants": 2105,
+  "already_represented": 356,
+  "new_entries": 1749,
+  "from": "'69 ford mustang",
+  "to": "1937 chevy"
+ },
+ {
+  "chunk": 4,
+  "castings": 409,
+  "raw_rows": 2493,
+  "collapsed_variants": 2115,
+  "already_represented": 509,
+  "new_entries": 1606,
+  "from": "1941 ford pickup ('tooned)",
+  "to": "bad mudder"
+ },
+ {
+  "chunk": 5,
+  "castings": 349,
+  "raw_rows": 2500,
+  "collapsed_variants": 1992,
+  "already_represented": 362,
+  "new_entries": 1630,
+  "from": "bad mudder 2",
+  "to": "cat-a-pult"
+ },
+ {
+  "chunk": 6,
+  "castings": 225,
+  "raw_rows": 2441,
+  "collapsed_variants": 1624,
+  "already_represented": 226,
+  "new_entries": 1398,
+  "from": "catalina cruz",
+  "to": "custom datsun 240z"
+ },
+ {
+  "chunk": 7,
+  "castings": 299,
+  "raw_rows": 2498,
+  "collapsed_variants": 1757,
+  "already_represented": 292,
+  "new_entries": 1465,
+  "from": "custom eldorado",
+  "to": "fab1"
+ },
+ {
+  "chunk": 8,
+  "castings": 345,
+  "raw_rows": 2499,
+  "collapsed_variants": 2058,
+  "already_represented": 335,
+  "new_entries": 1723,
+  "from": "fairlady 2000",
+  "to": "gt racer"
+ },
+ {
+  "chunk": 9,
+  "castings": 411,
+  "raw_rows": 2497,
+  "collapsed_variants": 2005,
+  "already_represented": 382,
+  "new_entries": 1623,
+  "from": "gt-03",
+  "to": "lamborghini countach"
+ },
+ {
+  "chunk": 10,
+  "castings": 383,
+  "raw_rows": 2497,
+  "collapsed_variants": 1935,
+  "already_represented": 370,
+  "new_entries": 1565,
+  "from": "lamborghini countach",
+  "to": "moon ghost"
+ },
+ {
+  "chunk": 11,
+  "castings": 307,
+  "raw_rows": 2500,
+  "collapsed_variants": 2006,
+  "already_represented": 299,
+  "new_entries": 1707,
+  "from": "morgan super 3",
+  "to": "porsche 911 gt3 r (992)"
+ },
+ {
+  "chunk": 12,
+  "castings": 366,
+  "raw_rows": 2494,
+  "collapsed_variants": 2106,
+  "already_represented": 301,
+  "new_entries": 1805,
+  "from": "porsche 911 gt3 rs",
+  "to": "salt streaker"
+ },
+ {
+  "chunk": 13,
+  "castings": 345,
+  "raw_rows": 2493,
+  "collapsed_variants": 1897,
+  "already_represented": 327,
+  "new_entries": 1570,
+  "from": "saltflat racer",
+  "to": "stutz blackhawk"
+ },
+ {
+  "chunk": 14,
+  "castings": 322,
+  "raw_rows": 2500,
+  "collapsed_variants": 1871,
+  "already_represented": 299,
+  "new_entries": 1572,
+  "from": "subaru brat",
+  "to": "tred shredder"
+ },
+ {
+  "chunk": 15,
+  "castings": 287,
+  "raw_rows": 1991,
+  "collapsed_variants": 1570,
+  "already_represented": 280,
+  "new_entries": 1290,
+  "from": "tred shredder",
+  "to": "\u201998 subaru impreza wrx sti"
+ }
+]

@@ -5,6 +5,9 @@
 // Reads:
 //   customize/app.json      app name, app id, icon background, brand colors
 //   customize/cars.csv      the full car list (one row per car)
+//   customize/complete-edition.csv  Complete Edition import rows (generated
+//     by scripts/gen-complete-edition.mjs from the Showcase catalog; one row
+//     per collapsed variant, chunk by chunk)
 //   customize/my-cars.csv   your own extra cars (same columns), added after cars.csv
 //   customize/lists.json    tags, filter buttons, game totals, quotes, pledge
 //   customize/icon.png      the launcher icon (used by the Android build)
@@ -179,7 +182,7 @@ function readCars(name, required) {
   return cars;
 }
 
-const cars = [...readCars("cars.csv", true), ...readCars("my-cars.csv", false)];
+const cars = [...readCars("cars.csv", true), ...readCars("complete-edition.csv", false), ...readCars("my-cars.csv", false)];
 const seen = new Map();
 for (const c of cars) {
   if (seen.has(c.k)) fail(`two cars share the key "${c.k}" ("${seen.get(c.k)}" and "${c.n}"). Give one a different "key".`);

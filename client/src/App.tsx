@@ -2942,7 +2942,7 @@ function CarsView(props: {
 }) {
   const [query, setQuery] = useState("");
   // v85: the search filters on a deferred value, so typing stays instant
-  // while the (up to 5,716-car) filter + variant grouping + sort run a
+  // while the (up to 7,303-car) filter + variant grouping + sort run a
   // beat behind the keystroke — same pattern Music search already uses.
   const deferredQuery = useDeferredValue(query);
   const filter = props.filter;
