@@ -80,7 +80,7 @@ function parseCsv(text) {
   return rows.filter((r) => r.some((c) => c.trim() !== ""));
 }
 
-const STAMP = "v92-2026-12-03-collection-grid-layout";
+const STAMP = "v93-2026-12-03-ce-importer-browse";
 const squash = (s) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 // Index rows are positional arrays:
@@ -176,7 +176,7 @@ console.log("source wiring");
   check("panel calls importCastings in batches of 500", has(read(["client", "src", "CeImportPanel.tsx"]), "IMPORT_BATCH = 500"));
   check("panel never sets overwrite flags (catalog + hand-added stay put)", !has(read(["client", "src", "CeImportPanel.tsx"]), "overwriteCatalog: true") && !has(read(["client", "src", "CeImportPanel.tsx"]), "overwriteHandAdded: true"));
   const stamp = read(["client", "src", "build-stamp.ts"]);
-  check(`stamp is still ${STAMP} (no bump in this task)`, has(stamp, `"${STAMP}"`));
+  check(`stamp is ${STAMP} (bumped for the Browse-mode ship)`, has(stamp, `"${STAMP}"`));
   check("shell stays 7 (no native change)", /SHELL_VERSION = 7/.test(stamp));
   check("picks: NEW1 is a casting not in the catalog", NEW1 !== undefined && !catalogNames.has(squash(NEW1[0])), NEW1?.[0]);
   check("picks: NEW2 is a different new casting", NEW2 !== undefined && squash(NEW2[0]) !== squash(NEW1[0]), NEW2?.[0]);

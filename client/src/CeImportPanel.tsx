@@ -2,8 +2,15 @@
 // full Showcase catalog (36,819 cars, 29,039 collapsed releases) —
 // without waiting for that casting's chunk to land. Android app only.
 //
-// The list is searched in-app (deferred search, like the Cars search)
-// and imported through the existing importCastings action, in batches of
+// Two modes share one list, one selection, and one import flow:
+// Search (the default — deferred search, like the Cars search, capped
+// at 50 shown rows) and Browse (the full list in index order —
+// alphabetical by casting — 50 rows per page with a Load more control,
+// never all 29,039 rows in the DOM at once). Rows selected in one mode
+// stay selected in the other; "Select all new on screen" applies to
+// the rows currently visible in whichever mode is active.
+//
+// Import goes through the existing importCastings action, in batches of
 // 500. Imported castings land as custom entries, NOT owned, and earn NO
 // points — the photo rule still applies when one is later marked owned.
 // A casting already in the built-in catalog is left alone and shown as
@@ -28,8 +35,10 @@ type Props = {
 };
 
 type Status = "catalog" | "imported" | "new";
+type Mode = "search" | "browse";
 
 const RESULT_LIMIT = 50;
+const BROWSE_PAGE = 50;
 const IMPORT_BATCH = 500;
 
 export function CeImportPanel(props: Props) {
@@ -37,6 +46,8 @@ export function CeImportPanel(props: Props) {
   const [rows, setRows] = useState<CeIndexRow[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
+  const [mode, setMode] = useState<Mode>("search");
+  const [browseShown, setBrowseShown] = useState(BROWSE_PAGE);
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
@@ -93,6 +104,19 @@ export function CeImportPanel(props: Props) {
     return n;
   }, [rows, haystacks, deferredQuery]);
 
+  // Browse shows the list in its own order (alphabetical by casting),
+  // BROWSE_PAGE rows at a time — never all 29,039 in the DOM at once.
+  const browseIndices = useMemo(() => {
+    if (!rows) return [];
+    const n = Math.min(browseShown, rows.length);
+    return Array.from({ length: n }, (_, k) => k);
+  }, [rows, browseShown]);
+
+  // The rows currently on screen in whichever mode is active — what
+  // "Select all new on screen" applies to. In search mode this is
+  // exactly `results`, so search behavior is unchanged.
+  const visibleIndices = mode === "search" ? results : browseIndices;
+
   const selectedNew = useMemo(() => {
     if (!rows) return [];
     const out: CeIndexRow[] = [];
@@ -136,12 +160,16 @@ export function CeImportPanel(props: Props) {
     if (!rows) return;
     setSelected((prev) => {
       const next = new Set(prev);
-      for (const i of results) {
+      for (const i of visibleIndices) {
         const row = rows[i];
         if (row !== undefined && statusOf(row) === "new") next.add(i);
       }
       return next;
     });
+  }
+
+  function loadMoreBrowse() {
+    setBrowseShown((prev) => Math.min(rows?.length ?? prev, prev + BROWSE_PAGE));
   }
 
   async function importSelected() {
@@ -173,14 +201,84 @@ export function CeImportPanel(props: Props) {
     }
   }
 
+  // One row rendering shared by both modes: same name + details, same
+  // status badge, same checkbox behavior (only New is selectable).
+  function renderRow(i: number) {
+    const row = rows?.[i];
+    if (row === undefined) return null;
+    const status = statusOf(row);
+    const checked = selected.has(i);
+    const detail = [row[2], row[1], row[3]].filter(Boolean).join(" · ");
+    return (
+      <li key={i}>
+        <label className="mt-1 flex items-start gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={checked}
+            disabled={status !== "new" || importing}
+            onChange={() => toggleRow(i)}
+            aria-label={`Select ${row[0]}${detail ? `, ${detail}` : ""}`}
+          />
+          <span className="min-w-0">
+            <span className="block font-bold text-[var(--text)]">
+              {row[0]}
+              {row[7] > 1 ? <span className="font-normal text-[var(--dim)]"> · {row[7]} variants</span> : null}
+            </span>
+            {detail && <span className="block text-[var(--dim)]">{detail}</span>}
+            <span
+              className={
+                status === "new"
+                  ? "block text-xs font-bold text-[var(--green)]"
+                  : "block text-xs font-bold text-[var(--dim)]"
+              }
+            >
+              {status === "catalog"
+                ? "Already in catalog"
+                : status === "imported"
+                  ? "Already imported"
+                  : "New — not in the book yet"}
+            </span>
+          </span>
+        </label>
+      </li>
+    );
+  }
+
+  // Select-all + import buttons and the same-name dupes note, shared by
+  // both modes (search shows them only when there are results).
+  const importActions = (
+    <>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button type="button" className="hw-btn hw-btn-alt px-3 py-2 text-sm font-bold" onClick={selectAllNewOnScreen}>
+          Select all new on screen
+        </button>
+        <button
+          type="button"
+          className="hw-btn px-3 py-2 text-sm font-bold"
+          disabled={importable.rows.length === 0 || importing}
+          onClick={() => void importSelected()}
+        >
+          {importing ? "Importing…" : `➕ Import selected (${importable.rows.length})`}
+        </button>
+      </div>
+      {importable.dupes > 0 && (
+        <p className="mt-2 text-sm text-[var(--dim)]">
+          {importable.dupes} selected release{importable.dupes === 1 ? "" : "s"} share{importable.dupes === 1 ? "s" : ""} a casting
+          name with another selected release — only the first of each name is imported.
+        </p>
+      )}
+    </>
+  );
+
   return (
     <div className="build-update">
       <p className="text-sm font-bold text-[var(--text)]">Import castings from the Complete Edition list</p>
       <p className="mt-1 text-sm text-[var(--dim)]">
-        Search the full Complete Edition list — all 36,819 Showcase cars, 29,039 releases — and add the ones you want now instead of
-        waiting for their chunk to land. One entry per casting name: if several releases share a name, only the first you pick is added.
-        Added cars are not owned and earn no points; mark one owned with a photo as usual. Cars already in the checklist are never
-        duplicated, and their owned marks, photos and details stay put.
+        Search or browse the full Complete Edition list — all 36,819 Showcase cars, 29,039 releases — and add the ones you want now
+        instead of waiting for their chunk to land. One entry per casting name: if several releases share a name, only the first you pick
+        is added. Added cars are not owned and earn no points; mark one owned with a photo as usual. Cars already in the checklist are
+        never duplicated, and their owned marks, photos and details stay put.
       </p>
       {!open && (
         <div className="mt-2">
@@ -208,92 +306,64 @@ export function CeImportPanel(props: Props) {
           )}
           {rows && (
             <>
-              <label>
-                <span className="sr-only">Search the Complete Edition list</span>
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search by casting, series, year, or color — e.g. 16 Angels"
-                  aria-label="Search the Complete Edition list"
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm outline-none focus:border-[var(--accent)]"
-                />
-              </label>
-              {deferredQuery.trim() === "" && (
-                <p className="mt-2 text-sm text-[var(--dim)]">
-                  {rows.length.toLocaleString()} releases in the list. Type a casting name or series to search.
-                </p>
-              )}
-              {deferredQuery.trim() !== "" && (
+              <div className="gallery-switch" role="group" aria-label="Complete Edition list view">
+                {(
+                  [
+                    ["search", "🔎", "Search"],
+                    ["browse", "📖", "Browse"],
+                  ] as const
+                ).map(([value, icon, label]) => (
+                  <button key={value} type="button" aria-pressed={mode === value} onClick={() => setMode(value)}>
+                    <span aria-hidden="true">{icon}</span> {label}
+                  </button>
+                ))}
+              </div>
+              {mode === "search" && (
                 <>
-                  <p className="mt-2 text-sm text-[var(--dim)]" role="status">
-                    {matchCount.toLocaleString()} match{matchCount === 1 ? "" : "es"}
-                    {matchCount > RESULT_LIMIT ? ` — showing the first ${RESULT_LIMIT}` : ""}
-                  </p>
-                  {results.length > 0 && (
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      <button type="button" className="hw-btn hw-btn-alt px-3 py-2 text-sm font-bold" onClick={selectAllNewOnScreen}>
-                        Select all new on screen
-                      </button>
-                      <button
-                        type="button"
-                        className="hw-btn px-3 py-2 text-sm font-bold"
-                        disabled={importable.rows.length === 0 || importing}
-                        onClick={() => void importSelected()}
-                      >
-                        {importing ? "Importing…" : `➕ Import selected (${importable.rows.length})`}
-                      </button>
-                    </div>
-                  )}
-                  {importable.dupes > 0 && (
+                  <label>
+                    <span className="sr-only">Search the Complete Edition list</span>
+                    <input
+                      type="search"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      placeholder="Search by casting, series, year, or color — e.g. 16 Angels"
+                      aria-label="Search the Complete Edition list"
+                      className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm outline-none focus:border-[var(--accent)]"
+                    />
+                  </label>
+                  {deferredQuery.trim() === "" && (
                     <p className="mt-2 text-sm text-[var(--dim)]">
-                      {importable.dupes} selected release{importable.dupes === 1 ? "" : "s"} share{importable.dupes === 1 ? "s" : ""} a casting
-                      name with another selected release — only the first of each name is imported.
+                      {rows.length.toLocaleString()} releases in the list. Type a casting name or series to search.
                     </p>
                   )}
-                  <ul className="mt-2">
-                    {results.map((i) => {
-                      const row = rows[i];
-                      if (row === undefined) return null;
-                      const status = statusOf(row);
-                      const checked = selected.has(i);
-                      const detail = [row[2], row[1], row[3]].filter(Boolean).join(" · ");
-                      return (
-                        <li key={i}>
-                          <label className="mt-1 flex items-start gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm">
-                            <input
-                              type="checkbox"
-                              className="mt-1"
-                              checked={checked}
-                              disabled={status !== "new" || importing}
-                              onChange={() => toggleRow(i)}
-                              aria-label={`Select ${row[0]}${detail ? `, ${detail}` : ""}`}
-                            />
-                            <span className="min-w-0">
-                              <span className="block font-bold text-[var(--text)]">
-                                {row[0]}
-                                {row[7] > 1 ? <span className="font-normal text-[var(--dim)]"> · {row[7]} variants</span> : null}
-                              </span>
-                              {detail && <span className="block text-[var(--dim)]">{detail}</span>}
-                              <span
-                                className={
-                                  status === "new"
-                                    ? "block text-xs font-bold text-[var(--green)]"
-                                    : "block text-xs font-bold text-[var(--dim)]"
-                                }
-                              >
-                                {status === "catalog"
-                                  ? "Already in catalog"
-                                  : status === "imported"
-                                    ? "Already imported"
-                                    : "New — not in the book yet"}
-                              </span>
-                            </span>
-                          </label>
-                        </li>
-                      );
-                    })}
-                  </ul>
+                  {deferredQuery.trim() !== "" && (
+                    <>
+                      <p className="mt-2 text-sm text-[var(--dim)]" role="status">
+                        {matchCount.toLocaleString()} match{matchCount === 1 ? "" : "es"}
+                        {matchCount > RESULT_LIMIT ? ` — showing the first ${RESULT_LIMIT}` : ""}
+                      </p>
+                      {results.length > 0 && importActions}
+                      <ul className="mt-2">{results.map(renderRow)}</ul>
+                    </>
+                  )}
+                </>
+              )}
+              {mode === "browse" && (
+                <>
+                  <p className="mt-2 text-sm text-[var(--dim)]" role="status">
+                    Showing {browseIndices.length.toLocaleString()} of {rows.length.toLocaleString()} releases
+                  </p>
+                  {importActions}
+                  <ul className="mt-2">{browseIndices.map(renderRow)}</ul>
+                  {browseShown < rows.length ? (
+                    <div className="mt-2">
+                      <button type="button" className="hw-btn hw-btn-alt px-4 py-2 text-sm font-bold" onClick={loadMoreBrowse}>
+                        Load more
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-sm text-[var(--dim)]">End of list — all {rows.length.toLocaleString()} releases shown.</p>
+                  )}
                 </>
               )}
             </>
