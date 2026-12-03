@@ -118,9 +118,12 @@ just answers from your own book.
 
 The whole Complete Edition list lives in this repo too:
 [hot-wheels-complete-edition-list.csv](hot-wheels-complete-edition-list.csv)
-(36,819 cars, every column) and
+(36,819 cars, every column),
 [hot-wheels-complete-edition-list.pdf](hot-wheels-complete-edition-list.pdf)
-(1,268 pages, A–Z by casting). Source:
+(1,268 pages, A–Z by casting), and
+[hot-wheels-complete-edition-checklist.pdf](hot-wheels-complete-edition-checklist.pdf)
+(1,398 pages, same list with an **Own** checkbox on every row — print it
+and tick off the cars you own). Source:
 [rabernethy/HotWheelsCompleteList](https://github.com/rabernethy/HotWheelsCompleteList).
 
 ## For builders
