@@ -166,7 +166,7 @@ check("the mini-player bar itself is untouched apart from the two new buttons", 
 // (h) stamp + changelog.
 console.log("(h) stamp + changelog");
 const stamp = read(["client", "src", "build-stamp.ts"]);
-check("build stamp is v82", has(stamp, 'SPLASH_BUILD_STAMP = "v91-2026-12-02-complete-edition-chunks-5-7-variant-nav"'));
+check("build stamp is v82", has(stamp, 'SPLASH_BUILD_STAMP = "v92-2026-12-03-collection-grid-layout"'));
 check("shell stays 7", has(stamp, "SHELL_VERSION = 7"));
 const plan = read(["DATA-PLAN.md"]);
 check("DATA-PLAN.md has a v81 section", has(plan, "v81"));

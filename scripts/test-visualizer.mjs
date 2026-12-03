@@ -158,7 +158,7 @@ check('no "Logo Visualizer" header row above the stage', !has(mini, "Logo Visual
 // --- carry-over --------------------------------------------------------
 console.log("carry-over");
 const stamp = read("client", "src", "build-stamp.ts");
-check('stamp is v91-2026-12-02-complete-edition-chunks-5-7-variant-nav', stamp.includes('"v91-2026-12-02-complete-edition-chunks-5-7-variant-nav"'));
+check('stamp is v92-2026-12-03-collection-grid-layout', stamp.includes('"v92-2026-12-03-collection-grid-layout"'));
 check("shell is 7 (native plugin changed in v78)", /SHELL_VERSION = 7/.test(stamp));
 check('"Bruh Nice Try but you need the Real Casting" still present', has(read("client", "src", "recognition", "model.ts"), "Bruh Nice Try but you need the Real Casting") && has(read("client", "src", "recognition", "RecognitionView.tsx"), "RECOGNITION_WARNING_HEADLINE"));
 check('"Edit my rankings" still present', has(appTsx, "Edit my rankings"));

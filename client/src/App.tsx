@@ -473,6 +473,22 @@ function tagsToChips(tags: string, limit = 4) {
   return chips;
 }
 
+// Year + series pills for the collection grid cards (v92): the
+// details string carries them as "YEAR · Series · …" ("2015 · HW
+// City Works", "2004 · Mainline · 3 variants"), while game/DLC rows
+// carry the series first with no year ("Hot Wheels Unleashed DLC ·
+// …"). Falls back to the first tag chip when a car has no details
+// at all, so a pill row never renders empty for a real car.
+function yearSeriesPills(car: DisplayCar): { year: string | null; series: string | null } {
+  const parts = (car.x ?? "").split(" · ").map((s) => s.trim()).filter(Boolean);
+  if (parts.length > 0 && /^(19|20)\d\d$/.test(parts[0] ?? "")) {
+    return { year: parts[0] ?? null, series: parts[1] ?? null };
+  }
+  if (parts.length > 0) return { year: null, series: parts[0] ?? null };
+  const chips = tagsToChips(car.t, 1);
+  return { year: null, series: chips[0]?.label ?? null };
+}
+
 // What the Cars search matches against: the car's name and details, plus
 // the human-readable series/game labels its tag codes stand for. Tag
 // codes alone ("1", "F", "R", ...) never appear on screen, so searching
@@ -1053,6 +1069,7 @@ export function App() {
             onToggleTh={(key, th) => setCar.mutateAsync({ carKey: key, isTh: th })}
             onToggleChase={(key, chase) => setCar.mutateAsync({ carKey: key, isChase: chase })}
             onToggleFavorite={toggleFavorite}
+            selectedKey={selectedKey}
             onAskManager={() => setTab("manager")}
             onToast={setToast}
             onRefresh={refresh}
@@ -2968,6 +2985,9 @@ function CarsView(props: {
   // Disney tile toggle: for Disney cars the TH toggle is a CHASE toggle.
   onToggleChase: (key: string, chase: boolean) => Promise<unknown>;
   onToggleFavorite: (key: string, fav: boolean) => Promise<void>;
+  // The car whose detail sheet is open (null when none): the grid
+  // card for that car gets the gold selected edge (v92).
+  selectedKey?: string | null;
   onAskManager: () => void;
   onToast: (msg: string) => void;
   onRefresh: () => void;
@@ -3057,6 +3077,102 @@ function CarsView(props: {
     () => props.all.filter((c) => targetKeys.keys.has(c.k) || targetKeys.names.has(c.n)).length,
     [props.all, targetKeys],
   );
+
+  // The planner month the sheet adds targets to, shared by the grid
+  // action row so a tile target lands in the same month the Planner
+  // opens on by default.
+  const currentMonth = thisMonth();
+  const [targetBusyKey, setTargetBusyKey] = useState<string | null>(null);
+
+  // The grid action row's list button: the same add/remove target
+  // call path as the car sheet (api.addTarget / api.removeTarget,
+  // same toasts) — it only writes a target row and never marks the
+  // car owned, so the photo-required rule is untouched.
+  const handleTargetToggle = async (car: DisplayCar) => {
+    if (targetBusyKey === car.k) return;
+    setTargetBusyKey(car.k);
+    try {
+      const existing =
+        props.data.targets.find((t) => t.month === currentMonth && (t.carKey === car.k || t.text === car.n)) ?? null;
+      if (existing) {
+        await api.removeTarget({ id: existing.id });
+        props.onToast("Removed from targets");
+      } else {
+        const res = await api.addTarget({ month: currentMonth, text: car.n, carKey: car.k });
+        props.onToast(res.added ? `Added to ${monthLabel(currentMonth)} targets` : "Already on your target list");
+      }
+      props.onRefresh();
+    } catch {
+      props.onToast("That couldn't be saved. Please try again.");
+    } finally {
+      setTargetBusyKey(null);
+    }
+  };
+
+  // The collection grid's 3-button action row (v92): + marks owned
+  // through the same photo-required requestToggle path as the OWN
+  // toggle (no photo → the PhotoVerifyDialog, mark only after the
+  // photo is added); the star favorites through the existing
+  // toggleFavorite (owned cars only — the server rejects an unowned
+  // car and toggleFavorite shows its existing toast); the list
+  // button adds/removes a hunt target via handleTargetToggle above.
+  // Every button stops propagation so it never toggles its group
+  // card or opens the detail sheet.
+  const actionRow = (car: DisplayCar) => {
+    const st = props.stateMap.get(car.k);
+    const owned = Boolean(st?.owned);
+    const fav = Boolean(st?.isFavorite);
+    const isTarget = props.data.targets.some(
+      (t) => t.month === currentMonth && (t.carKey === car.k || t.text === car.n),
+    );
+    return (
+      <div className="cg-actions" role="group" aria-label={`Actions for ${car.n}`}>
+        <button
+          type="button"
+          data-cg-action="own"
+          aria-pressed={owned}
+          aria-label={`${owned ? "Mark not owned" : "Mark owned"}: ${car.n}`}
+          title={owned ? "Mark not owned" : "Mark owned"}
+          className={`cg-action ${owned ? "on" : ""}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            requestToggle(car, "own", !owned, () => props.onToggleOwn(car.k, !owned));
+          }}
+        >
+          +
+        </button>
+        <button
+          type="button"
+          data-cg-action="favorite"
+          aria-pressed={fav}
+          aria-label={fav ? `Remove ${car.n} from favorites` : `Add ${car.n} to favorites`}
+          title={fav ? "Remove from Favorites" : "Add to Favorites"}
+          className={`cg-action ${fav ? "on" : ""}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            void props.onToggleFavorite(car.k, !fav);
+          }}
+        >
+          {fav ? "★" : "☆"}
+        </button>
+        <button
+          type="button"
+          data-cg-action="target"
+          aria-pressed={isTarget}
+          aria-label={isTarget ? `Remove ${car.n} from hunt targets` : `Add ${car.n} as a hunt target`}
+          title={isTarget ? "Remove from hunt targets" : "Add to hunt targets"}
+          disabled={targetBusyKey === car.k}
+          className={`cg-action ${isTarget ? "on" : ""}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            void handleTargetToggle(car);
+          }}
+        >
+          {isTarget ? "✓☰" : "☰+"}
+        </button>
+      </div>
+    );
+  };
 
   const filtered = useMemo(() => {
     const q = deferredQuery.trim().toLowerCase();
@@ -3661,12 +3777,13 @@ function CarsView(props: {
               const nameLine = (
                 <div className="tt" onClick={() => props.onSelect(car.k)}>{car.n}</div>
               );
-              const chipRow = (
-                <div className="tg2">
-                  {chips.map((c) => (
-                    <span key={c.label} className={`tag ${c.cls}`}>{c.label}</span>
-                  ))}
-                  {extra > 0 && <span className="tag">+{extra}</span>}
+              // Status marks, shared by the list tile's chip row and
+              // the grid tile's status row (v92): favorite, copy
+              // count, unverified, photo-verified, and Disney rarity.
+              // The grid tile shows the year/series pills instead of
+              // the tag-code chips, so the tags live only here.
+              const statusTags = (
+                <>
                   {car.custom && <span className="tag tag-custom">MY ADD</span>}
                   {owned && st?.isFavorite && <span className="tag tag-fav">❤️ FAVORITE</span>}
                   {st && st.count > 1 && <span className="tag tag-year">×{st.count}</span>}
@@ -3675,6 +3792,35 @@ function CarsView(props: {
                   {disneyRarityChips(st ?? {}).map((c) => (
                     <span key={c.kind} className={`tag ${c.cls}`}>{c.label}</span>
                   ))}
+                </>
+              );
+              const chipRow = (
+                <div className="tg2">
+                  {chips.map((c) => (
+                    <span key={c.label} className={`tag ${c.cls}`}>{c.label}</span>
+                  ))}
+                  {extra > 0 && <span className="tag">+{extra}</span>}
+                  {statusTags}
+                </div>
+              );
+              // Collection grid pills (v92): year + series from the
+              // details string, in the screenshot's pill style; the
+              // status marks ride in their own row below so TH/STH
+              // and Favorite stay visible on the card.
+              const pills = yearSeriesPills(car);
+              const pillRow = (
+                <div className="cg-pills">
+                  {pills.year && <span className="cg-pill cg-pill--year">{pills.year}</span>}
+                  {pills.series && (
+                    <span className="cg-pill cg-pill--series" title={pills.series}>{pills.series}</span>
+                  )}
+                </div>
+              );
+              const statusRow = (
+                <div className="tg2 cg-status">
+                  {statusTags}
+                  {th && <span className="tag tag-th">TREASURE HUNT</span>}
+                  {sth && <span className="tag tag-sth">SUPER TREASURE HUNT</span>}
                 </div>
               );
               const toggleRow = (
@@ -3763,11 +3909,15 @@ function CarsView(props: {
                   {toggleRow}
                 </div>
               ) : (
-                <div className={`tile ${owned ? "got" : ""}`}>
+                <div
+                  className={`tile tile--grid ${owned ? "got" : ""} ${props.selectedKey === car.k ? "tile--selected" : ""}`}
+                  data-car={car.k}
+                >
                   {photoTile}
                   {nameLine}
-                  {chipRow}
-                  {toggleRow}
+                  {pillRow}
+                  {statusRow}
+                  {actionRow(car)}
                 </div>
               );
             };
@@ -3847,10 +3997,29 @@ function CarsView(props: {
                   </div>
                 );
               }
+              // Collection grid group card (v92): the representative
+              // member's photo and year/series pills, the variant +
+              // owned counts, and the same 3-button action row as a
+              // single tile — the actions act on the representative
+              // member, the car whose photo and name the card shows.
+              // Gold edge when the group is expanded or one of its
+              // variants has the detail sheet open.
+              const repPills = yearSeriesPills(rep);
+              const groupSelected =
+                expanded || row.members.some((m) => m.k === props.selectedKey);
               return (
-                <div className={`tile tile--group ${ownedCount > 0 ? "got" : ""}`} data-group={row.key}>
+                <div
+                  className={`tile tile--grid tile--group ${ownedCount > 0 ? "got" : ""} ${groupSelected ? "tile--selected" : ""}`}
+                  data-group={row.key}
+                >
                   {photoButton}
                   {nameLine}
+                  <div className="cg-pills">
+                    {repPills.year && <span className="cg-pill cg-pill--year">{repPills.year}</span>}
+                    {repPills.series && (
+                      <span className="cg-pill cg-pill--series" title={repPills.series}>{repPills.series}</span>
+                    )}
+                  </div>
                   <p className="tile-details">{summary}</p>
                   <div className="tg2">
                     <span className="tag tag-variant">🔗 {size} variants</span>
@@ -3858,6 +4027,7 @@ function CarsView(props: {
                     {thCount > 0 && <span className="tag tag-th">{thCount} TREASURE HUNT</span>}
                     {sthCount > 0 && <span className="tag tag-sth">{sthCount} SUPER TREASURE HUNT</span>}
                   </div>
+                  {actionRow(rep)}
                   {expandButton}
                 </div>
               );

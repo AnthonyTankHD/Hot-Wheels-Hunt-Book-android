@@ -102,7 +102,7 @@ function parseCsv(text) {
   return rows.filter((r) => r.some((c) => c.trim() !== ""));
 }
 
-const STAMP = "v91-2026-12-02-complete-edition-chunks-5-7-variant-nav";
+const STAMP = "v92-2026-12-03-collection-grid-layout";
 const strip = (s) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 // Chunk-1 import rows, keyed by key, with details split into segments.

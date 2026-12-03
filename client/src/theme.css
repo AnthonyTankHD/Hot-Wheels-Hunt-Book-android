@@ -588,6 +588,123 @@ button {
   border-left: 3px solid var(--yellow);
 }
 
+/* ---- Collection grid layout (v92) ---- */
+
+/* The Cars list as a dark 2-column card grid, after the layout
+   Anthony screenshotted: a dark card with a photo area, a bold
+   uppercase casting name, pill chips, and a 3-button action row.
+   One deliberate change from the screenshot: the photo area is
+   never a white tile — a car with no photo keeps the app's
+   existing dark flame/logo placeholder (.tile-placeholder) on the
+   dark photo area. These rules are scoped to .tile--grid, the
+   default grid layout's tile; the list and compact layouts and
+   the Favorites tiles are untouched. */
+.tile--grid {
+  background: #171a26;
+  border: 1px solid #2a3049;
+  border-radius: 14px;
+  padding: 10px;
+  gap: 8px;
+}
+
+/* Gold edge on the selected/open card: the card whose car has the
+   detail sheet open, or an expanded group card. Wins over the
+   green owned outline when a card is both owned and selected. */
+.tile--selected {
+  outline: 2px solid var(--yellow);
+  outline-offset: -2px;
+}
+
+.tile.got.tile--selected {
+  outline: 2px solid var(--yellow);
+}
+
+.tile--grid .tp {
+  aspect-ratio: 4 / 3;
+  border-radius: 10px;
+  background: #0e1738;
+}
+
+.tile--grid .tt {
+  text-transform: uppercase;
+  font-weight: 800;
+  font-size: 15px;
+}
+
+.cg-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cg-pill {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: #2a2f45;
+  color: #e8ecf7;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+/* The 3-button action row: + (owned), star (favorite), list
+   (hunt target), as one segmented control. The on-states reuse
+   the tile toggles' colors — green owned, pink favorite, gold
+   target — so the row reads the same as the controls it
+   replaces. */
+.cg-actions {
+  display: flex;
+  border: 1px solid #2c3247;
+  border-radius: 12px;
+  overflow: hidden;
+  margin-top: 2px;
+}
+
+.cg-action {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 0;
+  font-size: 18px;
+  line-height: 1;
+  font-weight: 800;
+  color: #dfe5f5;
+  background: transparent;
+  cursor: pointer;
+}
+
+.cg-action + .cg-action {
+  border-left: 1px solid #2c3247;
+}
+
+.cg-action:active {
+  background: #232842;
+}
+
+.cg-action[data-cg-action="own"].on {
+  background: #2e9d4f;
+  color: #fff;
+}
+
+.cg-action[data-cg-action="favorite"].on {
+  background: #d6336c;
+  color: #fff;
+}
+
+.cg-action[data-cg-action="target"].on {
+  background: var(--yellow);
+  color: #1a1a1a;
+}
+
+.cg-action:disabled {
+  opacity: 0.5;
+}
+
 /* Prev/next variant navigation inside the car detail sheet (v91):
    a compact row under the car name — a ‹ button, "Variant N of M",
    a › button — in the same navy/gold as the rest of the sheet, so

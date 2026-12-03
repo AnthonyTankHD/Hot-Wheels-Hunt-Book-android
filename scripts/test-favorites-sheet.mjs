@@ -387,7 +387,7 @@ const SEED_HTML = `<!doctype html><html><head><title>seeding</title></head><body
 console.log("stamp + docs");
 {
   const stamp = read(["client", "src", "build-stamp.ts"]);
-  check("stamp is v91-2026-12-02-complete-edition-chunks-5-7-variant-nav", has(stamp, '"v91-2026-12-02-complete-edition-chunks-5-7-variant-nav"'));
+  check("stamp is v92-2026-12-03-collection-grid-layout", has(stamp, '"v92-2026-12-03-collection-grid-layout"'));
   check("shell stays 7 (no native change)", /SHELL_VERSION = 7/.test(stamp));
   const plan = read(["DATA-PLAN.md"]);
   check("DATA-PLAN has a v86 section", has(plan, "v86"));
