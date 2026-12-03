@@ -232,7 +232,7 @@ check("the player is reused — no second audio engine", !has(hub, "new Audio(")
 // --- stamp + docs -------------------------------------------------------
 console.log("stamp + docs");
 const stamp = read(["client", "src", "build-stamp.ts"]);
-check("stamp is v90-2026-12-02-complete-edition-chunks-2-4-variants", has(stamp, '"v90-2026-12-02-complete-edition-chunks-2-4-variants"'));
+check("stamp is v91-2026-12-02-complete-edition-chunks-5-7-variant-nav", has(stamp, '"v91-2026-12-02-complete-edition-chunks-5-7-variant-nav"'));
 const plan = read(["DATA-PLAN.md"]);
 check("DATA-PLAN has a v77 section", has(plan, "## Phone scan for .m3u playlists") && has(plan, "v77"));
 

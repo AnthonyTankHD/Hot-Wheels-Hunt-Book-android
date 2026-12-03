@@ -218,7 +218,7 @@ console.log("source wiring: client backup + restore + fencing");
   const tcg = read(["client", "src", "tcg", "tcgStore.ts"]);
   check("TCG store has restore", has(tcg, "restoreTcgDeck"));
   const stamp = read(["client", "src", "build-stamp.ts"]);
-  check("stamp is v90-2026-12-02-complete-edition-chunks-2-4-variants", has(stamp, '"v90-2026-12-02-complete-edition-chunks-2-4-variants"'));
+  check("stamp is v91-2026-12-02-complete-edition-chunks-5-7-variant-nav", has(stamp, '"v91-2026-12-02-complete-edition-chunks-5-7-variant-nav"'));
   check("shell stays 7 (no native change)", /SHELL_VERSION = 7/.test(stamp));
   const plan = read(["DATA-PLAN.md"]);
   check("DATA-PLAN has a v83 section", has(plan, "## Local-first backup") && has(plan, "v83"));

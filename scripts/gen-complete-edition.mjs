@@ -8,12 +8,29 @@
 //   bun scripts/gen-complete-edition.mjs --chunks 1-3      (chunks 1..3)
 //   bun scripts/gen-complete-edition.mjs --chunks 1,2,3    (same)
 //   bun scripts/gen-complete-edition.mjs --validate         (chunk table check only)
+//   bun scripts/gen-complete-edition.mjs --chunks 5-7 --append
+//       (generate chunks 5-7 only and APPEND them to the existing
+//       customize/complete-edition.csv — the normal route for v91+)
 //
 // The file is regenerated from scratch for the requested chunks each run
 // (idempotent) — later chunks are added by widening --chunks, never by
-// hand-editing complete-edition.csv. `bun run build` then folds it into the
+// hand-editing complete-edition.csv. With --append the requested chunks'
+// rows are appended to the existing file instead (existing rows are kept
+// byte-identical). `bun run build` then folds it into the
 // generated catalog (scripts/apply-customize.mjs) — never hand-edit
 // server/src/catalog.ts.
+//
+// "Already represented" is derived from the PRE-IMPORT base catalog
+// (customize/cars.csv + customize/my-cars.csv), NOT from the generated
+// server/src/catalog.ts. The old derivation re-ran against a catalog
+// that already contained earlier chunks, so names those chunks added
+// became "already represented" and shipped entries were silently
+// dropped on a re-run (v90 trap: chunk 1 came out 1,690 instead of
+// 1,731). The base catalog is exactly the name set the chunk table
+// was computed against (plan §6), so generating any chunk subset
+// against it reproduces the table counts. usedKeys still comes from
+// the full generated catalog, so a new key can never collide with a
+// shipped chunk-1..4 key.
 //
 // Source files (committed in customize/, so the repo stays self-contained
 // for the remaining chunks):
@@ -220,7 +237,36 @@ for (const [i, r] of rows.entries()) {
 }
 const collapsed = [...seenCollapse.values()]; // CSV order (first-seen)
 
-const appNames = new Set(CATALOG.map((c) => squash(c.n)));
+// "Already represented": the squashed names of the PRE-IMPORT base
+// catalog (customize/cars.csv + customize/my-cars.csv — the name set
+// the chunk table was computed against). NOT the generated catalog:
+// the generated catalog already contains earlier chunks' added names,
+// and deriving from it silently drops shipped entries on a re-run
+// (see the header note). Names are taken verbatim, as apply-customize
+// does (it uses the CSV name as-is for catalog entry `n`).
+function loadBaseNames() {
+  const names = new Set();
+  let entries = 0;
+  for (const file of ["cars.csv", "my-cars.csv"]) {
+    const path = at("customize", file);
+    if (!existsSync(path)) fail(`missing customize/${file}`);
+    const parsed = parseCsv(readFileSync(path, "utf8"));
+    const head = (parsed[0] ?? []).map((h) => h.trim().toLowerCase());
+    const nameCol = head.indexOf("name");
+    if (nameCol < 0) fail(`customize/${file} needs a "name" column`);
+    for (const r of parsed.slice(1)) {
+      const n = (r[nameCol] ?? "").trim();
+      if (!n) continue;
+      entries++;
+      names.add(squash(n));
+    }
+  }
+  console.log(`gen-complete-edition: base catalog is ${entries} entries / ${names.size} squashed names (cars.csv + my-cars.csv)`);
+  return names;
+}
+const appNames = loadBaseNames();
+// usedKeys stays the FULL generated catalog: a new key must never
+// collide with any shipped key, including earlier chunks' keys.
 const usedKeys = new Set(CATALOG.map((c) => c.k));
 const droppedRepOids = new Set();
 {
@@ -271,9 +317,11 @@ function tagsFor(r) {
 const args = process.argv.slice(2);
 let wantChunks = [1];
 let validateOnly = false;
+let appendMode = false;
 for (let ai = 0; ai < args.length; ai++) {
   const a = args[ai];
   if (a === "--validate") validateOnly = true;
+  else if (a === "--append") appendMode = true;
   else if (a === "--chunks" || a.startsWith("--chunks=")) {
     const spec = a === "--chunks" ? args[++ai] : a.slice("--chunks=".length);
     if (spec === undefined) fail("--chunks needs a value (e.g. --chunks 1 or --chunks 1-3)");
@@ -336,7 +384,32 @@ for (const n of wantChunks) {
   });
 }
 
-const csvOut = ["name,tags,details,key", ...outRows.map((r) => [r.name, r.tags, r.details, r.key].map(csvField).join(","))].join("\n") + "\n";
+const newCsvLines = outRows.map((r) => [r.name, r.tags, r.details, r.key].map(csvField).join(","));
+let csvOut;
+if (appendMode) {
+  // Append to the existing file, keeping its shipped rows byte-identical
+  // (text-level append, not a re-serialize). A new key that already
+  // exists in the file is a hard failure — it would mean the chunk
+  // was already emitted.
+  const cePath = at("customize", "complete-edition.csv");
+  if (!existsSync(cePath)) fail("--append needs an existing customize/complete-edition.csv");
+  const existingText = readFileSync(cePath, "utf8");
+  const existingRows = parseCsv(existingText);
+  const existingHead = (existingRows[0] ?? []).map((h) => h.trim());
+  if (JSON.stringify(existingHead) !== JSON.stringify(["name", "tags", "details", "key"])) {
+    fail(`--append: customize/complete-edition.csv has an unexpected header (${existingHead.join(",")})`);
+  }
+  const existingKeys = new Set(existingRows.slice(1).map((r) => r[3] ?? ""));
+  for (const r of outRows) {
+    if (existingKeys.has(r.key)) fail(`--append: key "${r.key}" is already in complete-edition.csv (chunk ${r.chunk} already emitted?)`);
+  }
+  const base = existingText.endsWith("\n") ? existingText : existingText + "\n";
+  csvOut = base + newCsvLines.join("\n") + "\n";
+  console.log(`  appended ${outRows.length} rows to ${existingRows.length - 1} existing rows in customize/complete-edition.csv (chunks ${wantChunks.join(",")})`);
+} else {
+  csvOut = ["name,tags,details,key", ...newCsvLines].join("\n") + "\n";
+  console.log(`  emitted ${outRows.length} rows -> customize/complete-edition.csv (chunks ${wantChunks.join(",")})`);
+}
 writeFileSync(at("customize", "complete-edition.csv"), csvOut);
 
 // Reconciliation (printed; the parent reports these numbers).
@@ -346,5 +419,4 @@ for (const r of report) {
     `  chunk ${r.chunk}: ${r.castings} castings, ${r.raw_rows} raw rows = ${r.collapsed_variants} collapsed + ${r.collapsed_away} collapsed-away (+ ${r.qa_excluded} QA excluded) — ${r.already_represented} already represented, ${r.new_entries} NEW entries${r.non_car_rows ? ` (incl. ${r.non_car_rows} non-car rows)` : ""}`,
   );
 }
-console.log(`  emitted ${outRows.length} rows -> customize/complete-edition.csv (chunks ${wantChunks.join(",")})`);
 console.log(`  catalog after: ${CATALOG.length} + ${outRows.length} = ${CATALOG.length + outRows.length} entries`);

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import type { ChangeEvent, FormEvent, ReactNode, SyntheticEvent } from "react";
+import type { ChangeEvent, FormEvent, ReactNode, SyntheticEvent, TouchEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SafeAreaTopScrim } from "./sdk-client";
 import { fileToBase64, bytesToBase64 } from "./sdk-client";
@@ -297,6 +297,20 @@ function castingBase(name: string): string {
 
 function castingGroupKey(name: string): string {
   return squashName(castingBase(name));
+}
+
+/* Variant navigation in the car detail sheet (v91): the members of
+   the open car's variant group, in the same order the expanded group
+   list shows them — the A–Z order (`compareCars`) the group files
+   under in the Cars list. Membership comes from the catalog grouping
+   alone (same squashed key), never from which list opened the sheet,
+   so a sheet opened from search, Home, or Favorites navigates the
+   same group. Fewer than 2 members means no group: the sheet shows
+   no navigation at all. */
+function variantGroupMembers(all: DisplayCar[], car: DisplayCar): DisplayCar[] {
+  const gk = castingGroupKey(car.n);
+  const members = all.filter((c) => castingGroupKey(c.n) === gk).sort(compareCars);
+  return members.length >= 2 ? members : [];
 }
 
 /* Sort-by-series/game rank: the games first (Unleashed 1, Unleashed 2
@@ -846,6 +860,17 @@ export function App() {
     return { stateMap, all, byKey, photosByCar };
   }, [data]);
 
+  // The selected car and its variant group (see variantGroupMembers).
+  // These live here, above the early returns below, because
+  // selectedVariants is a hook: a useMemo after an early return runs
+  // on a different number of hooks depending on whether the data has
+  // arrived yet, which crashes React (#310) on the first load.
+  const selectedCar = selectedKey ? derived.byKey.get(selectedKey) ?? null : null;
+  const selectedVariants = useMemo(
+    () => (selectedCar ? variantGroupMembers(derived.all, selectedCar) : []),
+    [selectedCar, derived.all],
+  );
+
   // Record this open's boot marks once (see bootMarks above): when
   // the book's data first arrives, when the splash leaves, and how
   // long Home then took to settle — timed from the later of the
@@ -949,7 +974,8 @@ export function App() {
     );
   }
 
-  const selectedCar = selectedKey ? derived.byKey.get(selectedKey) ?? null : null;
+  // (selectedCar / selectedVariants are defined above, before the
+  // early returns, so the hook count stays stable across loads.)
 
   return (
     <>
@@ -1142,6 +1168,8 @@ export function App() {
       {selectedCar && (
         <CarSheet
           car={selectedCar}
+          variants={selectedVariants}
+          onNavigateVariant={setSelectedKey}
           state={derived.stateMap.get(selectedCar.k)}
           photos={derived.photosByCar.get(selectedCar.k) ?? []}
           links={data.links.filter((l) => l.carKey === selectedCar.k)}
@@ -2946,7 +2974,7 @@ function CarsView(props: {
 }) {
   const [query, setQuery] = useState("");
   // v85: the search filters on a deferred value, so typing stays instant
-  // while the (up to 12,360-car) filter + variant grouping + sort run a
+  // while the (up to 16,853-car) filter + variant grouping + sort run a
   // beat behind the keystroke — same pattern Music search already uses.
   const deferredQuery = useDeferredValue(query);
   const filter = props.filter;
@@ -4300,6 +4328,13 @@ function PhotoVerifyDialog(props: {
 
 function CarSheet(props: {
   car: DisplayCar;
+  // The open car's variant group, in expanded-group-list order (see
+  // variantGroupMembers); empty / one member means no group, and the
+  // sheet shows no navigation.
+  variants: DisplayCar[];
+  // Move the sheet to another variant of the same group, in place:
+  // the sheet stays open and re-renders for the new car.
+  onNavigateVariant: (key: string) => void;
   state?: CarState;
   photos: State["photos"];
   links: State["links"];
@@ -4323,6 +4358,53 @@ function CarSheet(props: {
   const isScavenger = Boolean(props.state?.isScavenger);
   const rarityProse = isChase ? "a Chase" : isSuperChase ? "a Super Chase" : isScavenger ? "a Scavenger Hunt" : "";
   const count = props.state?.count ?? 0;
+  // Prev/next variant navigation: the open car's place in its group,
+  // wrapping at both ends so a big group scrolls forever without a
+  // dead end. Navigation only changes which car the sheet shows —
+  // the parent swaps the selected key and the sheet re-renders for
+  // that car, with its own state/photos/links/notes (the effect
+  // below re-derives them per car, never carrying the previous
+  // variant's). Counts never change: this is display only.
+  const variantIndex = props.variants.findIndex((v) => v.k === car.k);
+  const hasVariantNav = props.variants.length >= 2 && variantIndex >= 0;
+  const goVariant = (delta: 1 | -1) => {
+    if (!hasVariantNav) return;
+    const next = props.variants[(variantIndex + delta + props.variants.length) % props.variants.length];
+    if (next) props.onNavigateVariant(next.k);
+  };
+  const goPrevVariant = () => goVariant(-1);
+  const goNextVariant = () => goVariant(1);
+  // Horizontal swipe: a left swipe goes to the next variant, a right
+  // swipe to the previous one — the same direction as paging through
+  // photos. Only a mostly-horizontal swipe past 48 px counts, so
+  // vertical scrolling of the sheet content is untouched (nothing
+  // here calls preventDefault). A swipe that starts on the notes
+  // textarea, an input, a button, or a link is ignored outright, so
+  // typing a note, tapping a photo thumb, or hitting OWN/TH can
+  // never be mistaken for a swipe.
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
+  const onSheetTouchStart = (e: TouchEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("textarea, input, button, a, select, label")) {
+      swipeStart.current = null;
+      return;
+    }
+    const t = e.touches[0];
+    if (t) swipeStart.current = { x: t.clientX, y: t.clientY };
+  };
+  const onSheetTouchEnd = (e: TouchEvent<HTMLDivElement>) => {
+    const start = swipeStart.current;
+    swipeStart.current = null;
+    if (!start || !hasVariantNav) return;
+    const t = e.changedTouches[0];
+    if (!t) return;
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    if (Math.abs(dx) < 48 || Math.abs(dx) <= Math.abs(dy) * 1.5) return;
+    if (dx < 0) goNextVariant();
+    else goPrevVariant();
+  };
   const [askTh, setAskTh] = useState(false);
   const [note, setNote] = useState(props.state?.note ?? "");
   const [noteSaved, setNoteSaved] = useState(false);
@@ -4365,6 +4447,18 @@ function CarSheet(props: {
     setVerifyReq(null);
     setPhotoIndex(0);
   }, [car.k, props.state?.note]);
+
+  // Per-variant reset, on the car key alone (not on a note save, which
+  // also re-runs the effect above): a typed-but-unsent link and any
+  // open recognition warning belong to the previous variant, and the
+  // sheet re-shows from the top, at the new variant's name, instead
+  // of mid-scroll where the previous variant left it.
+  useEffect(() => {
+    setPhotoWarn(null);
+    setLinkUrl("");
+    setLinkLabel("");
+    sheetRef.current?.scrollTo({ top: 0 });
+  }, [car.k]);
 
   const patch = async (args: { owned?: boolean; isFavorite?: boolean; isTh?: boolean; isSth?: boolean; isChase?: boolean; isSuperChase?: boolean; isScavenger?: boolean; count?: number; note?: string }) => {
     const res = await api.setCarState({ carKey: car.k, ...args });
@@ -4500,7 +4594,12 @@ function CarSheet(props: {
   return (
     <SheetPortal>
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/55 sm:items-center" role="dialog" aria-modal="true" aria-label={car.n}>
-      <div className="hw-sheet max-h-[92vh] w-full max-w-lg overflow-y-auto bg-[var(--surface)] p-5 pb-safe sm:rounded-3xl">
+      <div
+        ref={sheetRef}
+        className="hw-sheet max-h-[92vh] w-full max-w-lg overflow-y-auto bg-[var(--surface)] p-5 pb-safe sm:rounded-3xl"
+        onTouchStart={onSheetTouchStart}
+        onTouchEnd={onSheetTouchEnd}
+      >
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="hw-h2" style={{ fontSize: 22 }}>{car.n}</h2>
@@ -4516,6 +4615,31 @@ function CarSheet(props: {
             ×
           </button>
         </div>
+        {hasVariantNav && (
+          <div className="variant-nav" role="group" aria-label="Variant navigation" data-variant-nav>
+            <button
+              type="button"
+              className="variant-nav-btn"
+              data-variant-prev
+              aria-label="Previous variant"
+              onClick={goPrevVariant}
+            >
+              ‹
+            </button>
+            <span className="variant-nav-label" data-variant-position aria-live="polite">
+              Variant {variantIndex + 1} of {props.variants.length}
+            </span>
+            <button
+              type="button"
+              className="variant-nav-btn"
+              data-variant-next
+              aria-label="Next variant"
+              onClick={goNextVariant}
+            >
+              ›
+            </button>
+          </div>
+        )}
         {car.x && <p className="mt-2 text-sm text-[var(--dim)]">{car.x}</p>}
         {isDisney && disneyRarityChips(props.state ?? {}).length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1.5">

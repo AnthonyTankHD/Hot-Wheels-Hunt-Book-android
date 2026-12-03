@@ -588,6 +588,48 @@ button {
   border-left: 3px solid var(--yellow);
 }
 
+/* Prev/next variant navigation inside the car detail sheet (v91):
+   a compact row under the car name — a ‹ button, "Variant N of M",
+   a › button — in the same navy/gold as the rest of the sheet, so
+   it reads as part of the sheet rather than a redesign. Singletons
+   (no group) render no row at all. */
+.variant-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+.variant-nav-btn {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.variant-nav-btn:active {
+  background: var(--yellow);
+  color: #1a1a1a;
+}
+
+.variant-nav-label {
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+}
+
 /* ---- A–Z letter jump row above the car grid ---- */
 
 /* Wrapping row of small navy letter buttons in the panel, using the
