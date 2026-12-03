@@ -551,6 +551,43 @@ button {
   color: var(--yellow);
 }
 
+/* ---- Variant group cards in the Cars list ---- */
+
+/* One card per casting: the group's name, its variant count, and how
+   many variants are owned, with the representative member's photo.
+   The card uses the same tile shells as a car tile (list / grid /
+   compact) plus a gold left edge so a group reads as a group at a
+   glance, and the gold `got` highlight when any variant is owned.
+   The expand button is a small ghost button so the tap target stays
+   obvious without stealing the tile's look. */
+.tile--group {
+  border-left: 3px solid var(--yellow);
+}
+
+.tile--group .group-expand {
+  width: auto;
+  align-self: flex-start;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+/* Expanded variants nest under their group card: a gold left rule and
+   a small indent in the one-per-row list layout. In the grid and
+   compact layouts the wrapper disappears (display: contents) so the
+   variant tiles flow as ordinary grid items. */
+.variant-members {
+  display: contents;
+}
+
+.cars-list .variant-members {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-left: 8px;
+  padding-left: 12px;
+  border-left: 3px solid var(--yellow);
+}
+
 /* ---- A–Z letter jump row above the car grid ---- */
 
 /* Wrapping row of small navy letter buttons in the panel, using the

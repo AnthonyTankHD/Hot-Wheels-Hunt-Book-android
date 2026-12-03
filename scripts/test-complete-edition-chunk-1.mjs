@@ -1,11 +1,16 @@
-// Regression test for Complete Edition chunk 1 (pilot), v89.
-//
-// Chunk 1 of the Complete Edition import (rabernethy/HotWheelsCompleteList
-// — the Showcase catalog) lands 1,731 new catalog entries in the Android
+// Regression test for Complete Edition chunk 1 (pilot), v89 — now run
+// against the cumulative v90 catalog (chunks 1–4). Chunk 1 of the
+// Complete Edition import (rabernethy/HotWheelsCompleteList — the
+// Showcase catalog) lands 1,731 new catalog entries in the Android
 // app: 207 castings, 2,443 raw rows = 2,036 collapsed + 407 collapsed-away
 // (+ 0 QA excluded), 305 already represented by entries the app already
-// had. Final catalog 7,303 entries (5,572 + 1,731). Pilot first: chunk 1
-// alone as v89, phone-tested before chunks 2-15.
+// had. Final catalog after chunks 1–4 is 12,360 entries
+// (5,572 + 6,788). Chunk-1-specific checks below are scoped to the
+// first 1,731 rows of customize/complete-edition.csv (the CSV is
+// ordered by chunk: chunk 1, then 2, then 3, then 4); the cumulative
+// checks (catalog total, key distinctness, owned-state diff) cover
+// all 6,788 import rows. Chunks 2–4 have their own suite:
+// scripts/test-complete-edition-chunks-2-4.mjs.
 //
 // Per-chunk verification checklist (plan §9) covered here:
 //   1. Row counts reconcile (raw = collapsed + collapsed-away + QA).
@@ -22,7 +27,7 @@
 //      key matches the import key pattern.
 //   5. No duplicates: no two chunk-1 entries share a display signature
 //      (name + year + series + color + wheels).
-//   + Perf (plan §8 method): a Bun probe against the NEW 7,303-entry
+//   + Perf (plan §8 method): a Bun probe against the NEW 12,360-entry
 //     catalog measuring haystack build, search scan, castingBase
 //     grouping, full sort, and known-Map build; the steady-state
 //     search+group+sort cycle must stay under the 150 ms search grade.
@@ -96,7 +101,7 @@ function parseCsv(text) {
   return rows.filter((r) => r.some((c) => c.trim() !== ""));
 }
 
-const STAMP = "v89-2026-12-02-complete-edition-chunk-1";
+const STAMP = "v90-2026-12-02-complete-edition-chunks-2-4-variants";
 const strip = (s) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 // Chunk-1 import rows, keyed by key, with details split into segments.
@@ -116,19 +121,29 @@ const ceByKey = new Map(ceData.map((r) => [r.key, r]));
 // --- source wiring ----------------------------------------------------------
 console.log("source wiring");
 {
-  check("catalog has 7,303 entries (5,572 + 1,731)", CATALOG.length === 7303, `got ${CATALOG.length}`);
-  check("catalog.ts header says 7303-entry literal", has(read(["server", "src", "catalog.ts"]), "7303-entry literal"));
-  check("complete-edition.csv has 1,731 data rows", ceData.length === 1731, `got ${ceData.length}`);
+  check("catalog has 12,360 entries (5,572 + 6,788)", CATALOG.length === 12360, `got ${CATALOG.length}`);
+  check("catalog.ts header says 12360-entry literal", has(read(["server", "src", "catalog.ts"]), "12360-entry literal"));
+  check("complete-edition.csv has 6,788 data rows (chunks 1–4)", ceData.length === 6788, `got ${ceData.length}`);
+  // CSV is ordered by chunk (generator emits in chunk order, and the
+  // chunk-1 file was restored byte-identical from the v89 ship before
+  // the chunks 2–4 rows were appended): chunk 1 = rows 1–1,731,
+  // chunk 2 = 1,732–3,433, chunk 3 = 3,434–5,182, chunk 4 = 5,183–6,788.
+  check("CSV chunk boundaries are the sentinels (chunk 1 first/last, chunk 2 first, chunk 4 last)", ceData[0]?.key === "32ford-jkx50-1" && ceData[1730]?.key === "31doozie-9649-6" && ceData[1731]?.key === "jky31165mustang22fastback-jky31-1" && ceData[6787]?.key === "ambulance-6451-13", `${ceData[0]?.key} / ${ceData[1730]?.key} / ${ceData[1731]?.key} / ${ceData[6787]?.key}`);
   check("complete-edition.csv header is name,tags,details,key", eq(ceHeader, ["name", "tags", "details", "key"]));
   check("every import row has a name, details, and key", ceData.every((r) => r.name.trim() !== "" && r.details.trim() !== "" && r.key.trim() !== ""));
   check("every import row's details start with a 4-digit year", ceData.every((r) => /^\d{4}$/.test(r.segs[0] ?? "")), `${ceData.filter((r) => !/^\d{4}$/.test(r.segs[0] ?? "")).length} rows fail`);
-  check("every import row's details have >= 4 segments (year/series/color/wheels)", ceData.every((r) => r.segs.length >= 4), `${ceData.filter((r) => r.segs.length < 4).length} rows fail`);
+  check("every chunk-1 row's details have >= 4 segments (year/series/color/wheels)", ceData.slice(0, 1731).every((r) => r.segs.length >= 4), `${ceData.slice(0, 1731).filter((r) => r.segs.length < 4).length} rows fail`);
+  // Chunks 2–4 add two sparse rows whose source lacks a field (no
+  // wheels + no origin, or no series + no origin), so the cumulative
+  // floor is 3 segments — and they are exactly these two known rows.
+  check("every import row's details have >= 3 segments", ceData.every((r) => r.segs.length >= 3), `${ceData.filter((r) => r.segs.length < 3).length} rows fail`);
+  check("the only <4-segment rows are the two known sparse ones", (() => { const short = ceData.filter((r) => r.segs.length < 4).map((r) => r.key).sort(); return JSON.stringify(short) === JSON.stringify(["69dodgechargerdaytona-jjm52-1", "87buickregalgnx-hdg67-1"]); })(), JSON.stringify(ceData.filter((r) => r.segs.length < 4).map((r) => r.key)));
   check("every import row is present in the generated catalog", ceData.every((r) => CATALOG.some((c) => c.k === r.key && c.n === r.name && (c.x ?? "") === r.details)), "a row's name/details differ from catalog.ts");
   check("no import row is a QA test row", !ceData.some((r) => r.name.startsWith("QA_Playground")));
   const carsRows = parseCsv(read(["customize", "cars.csv"])).length - 1;
   const disneyRows = parseCsv(read(["customize", "my-cars.csv"])).length - 1;
   check("pre-existing catalog is 5,572 entries (cars.csv + my-cars.csv)", carsRows + disneyRows === 5572, `got ${carsRows} + ${disneyRows}`);
-  check("catalog = pre-existing 5,572 + chunk-1 1,731", CATALOG.length === carsRows + disneyRows + ceData.length);
+  check("catalog = pre-existing 5,572 + chunks 1–4 6,788", CATALOG.length === carsRows + disneyRows + ceData.length);
   check("generator script exists", existsSync(at("scripts", "gen-complete-edition.mjs")));
   check("source CSV exists (36,819 rows + header)", parseCsv(read(["customize", "complete-edition-source.csv"])).length - 1 === 36819, `got ${parseCsv(read(["customize", "complete-edition-source.csv"])).length - 1}`);
   check("extras JSON exists and parses", (() => { try { return typeof JSON.parse(read(["customize", "complete-edition-extras.json"])) === "object"; } catch { return false; } })());
@@ -144,16 +159,20 @@ console.log("source wiring");
   const stamp = read(["client", "src", "build-stamp.ts"]);
   check(`stamp is ${STAMP}`, has(stamp, `"${STAMP}"`));
   check("shell stays 7 (no native change)", /SHELL_VERSION = 7/.test(stamp));
-  check("package.json description says 7,303-car catalog", has(read(["package.json"]), "7,303-car catalog"));
-  check("addCustomCar description says 7,303-car catalog", has(read(["server", "src", "actions.ts"]), "7,303-car catalog"));
-  check("App.tsx search comment says up to 7,303-car", has(read(["client", "src", "App.tsx"]), "7,303-car"));
+  check("package.json description says 12,360-car catalog", has(read(["package.json"]), "12,360-car catalog"));
+  check("addCustomCar description says 12,360-car catalog", has(read(["server", "src", "actions.ts"]), "12,360-car catalog"));
+  check("App.tsx search comment says up to 12,360-car", has(read(["client", "src", "App.tsx"]), "12,360-car"));
 }
 
 // --- keys: pattern + distinctness + no collisions ---------------------------
 console.log("keys");
 {
-  const keys = ceData.map((r) => r.key);
-  check("all 1,731 import keys are distinct", new Set(keys).size === 1731, `got ${new Set(keys).size} distinct`);
+  // Chunk-1 rows are the first 1,731 of the cumulative CSV (see above).
+  // Chunk-1-specific counts are scoped to them; the pattern and
+  // collision checks run over all 6,788 import rows.
+  const ceChunk1 = ceData.slice(0, 1731);
+  const keys = ceChunk1.map((r) => r.key);
+  check("all 1,731 chunk-1 import keys are distinct", new Set(keys).size === 1731, `got ${new Set(keys).size} distinct`);
   // Import key pattern (plan §7): strip(name)-sku-titlevariation, with
   // "-year" tiebreaker, or strip(name)-sku, or the -x<objectID[:8]>
   // fallback for rows with no sku. The sku is the source sku field
@@ -170,10 +189,10 @@ console.log("keys");
   const punctuated = ceData.filter((r) => /[ &]/.test(r.key.slice(strip(r.name).length + 1)));
   check("only 1 key carries source-sku spaces/& (sku '89388 & 47084')", punctuated.length === 1, JSON.stringify(punctuated.map((r) => r.key)));
   if (punctuated.length > 0) console.log(`  info sku-punctuation keys: ${punctuated.map((r) => r.key).join(" | ")}`);
-  const fallback = ceData.filter((r) => /^x[a-z0-9]{8}$/.test(r.key.slice(strip(r.name).length + 1)));
-  check("the -x<objectID[:8]> fallback is exercised in chunk 1", fallback.length > 0, `${fallback.length} fallback keys`);
+  const fallback = ceChunk1.filter((r) => /^x[a-z0-9]{8}$/.test(r.key.slice(strip(r.name).length + 1)));
+  check("the -x<objectID[:8]> fallback is exercised in chunk 1 (18 keys)", fallback.length === 18, `${fallback.length} fallback keys`);
   const catalogKeys = CATALOG.map((c) => c.k);
-  check("all 7,303 catalog keys are distinct", new Set(catalogKeys).size === 7303, `got ${new Set(catalogKeys).size} distinct`);
+  check("all 12,360 catalog keys are distinct", new Set(catalogKeys).size === 12360, `got ${new Set(catalogKeys).size} distinct`);
   const oldKeys = new Set(catalogKeys.filter((k) => !ceByKey.has(k)));
   check("pre-existing key space is 5,572 keys", oldKeys.size === 5572, `got ${oldKeys.size}`);
   check("no import key collides with the pre-existing key space", ceData.every((r) => !oldKeys.has(r.key)));
@@ -189,22 +208,24 @@ console.log("no duplicates");
   const sig = (r) => [r.name, r.segs[0], r.segs[1], r.segs[2], r.segs[3]].join(" | ");
   const seen = new Map();
   const dupes = [];
-  for (const r of ceData) {
+  // Chunk-1 rows only (chunks 2–4 carry two known same-signature pairs
+  // — see test-complete-edition-chunks-2-4.mjs).
+  for (const r of ceData.slice(0, 1731)) {
     const s = sig(r);
     if (seen.has(s)) dupes.push([seen.get(s), r]);
     else seen.set(s, r);
   }
   check("no two chunk-1 entries share a display signature", dupes.length === 0, JSON.stringify(dupes.slice(0, 2).map(([a, b]) => [a.key, b.key])));
-  const collapsed = ceData.filter((r) => /· \d+ variants$/.test(r.details));
+  const collapsed = ceData.slice(0, 1731).filter((r) => /· \d+ variants$/.test(r.details));
   check("collapsed entries carry a '· N variants' count (256 in chunk 1)", collapsed.length === 256, `got ${collapsed.length}`);
   check("the variants suffix is not part of the signature (a collapsed row still has a unique signature)", collapsed.every((r) => {
     const s = sig(r);
-    return ceData.filter((x) => sig(x) === s).length === 1;
+    return ceData.slice(0, 1731).filter((x) => sig(x) === s).length === 1;
   }));
   const names = new Map();
-  for (const r of ceData) names.set(r.name, (names.get(r.name) ?? 0) + 1);
+  for (const r of ceData.slice(0, 1731)) names.set(r.name, (names.get(r.name) ?? 0) + 1);
   const sharedNames = [...names.entries()].filter(([, n]) => n > 1);
-  check("rows sharing a name differ in signature (175 shared names, all distinct)", sharedNames.length > 0 && sharedNames.every(([n]) => new Set(ceData.filter((r) => r.name === n).map(sig)).size === ceData.filter((r) => r.name === n).length), `${sharedNames.length} shared names`);
+  check("rows sharing a name differ in signature (175 shared names, all distinct)", sharedNames.length > 0 && sharedNames.every(([n]) => new Set(ceData.slice(0, 1731).filter((r) => r.name === n).map(sig)).size === ceData.slice(0, 1731).filter((r) => r.name === n).length), `${sharedNames.length} shared names`);
 }
 
 // --- owned-state diff + backup round-trip (live actions, no browser) --------
@@ -251,7 +272,7 @@ console.log("owned-state diff + backup round-trip");
   await call(ctx1, "setCarState", { carKey: "customotto", owned: true });
   await call(ctx1, "setCarState", { carKey: "dccarsm1", owned: true, isChase: true });
   const s1 = await call(ctx1, "getState", {});
-  check("seeded book: catalog total is 7,303", s1.stats.total === 7303, `got ${s1.stats.total}`);
+  check("seeded book: catalog total is 12,360", s1.stats.total === 12360, `got ${s1.stats.total}`);
   check("seeded book: 3 owned cars", s1.stats.owned === 3, `got ${s1.stats.owned}`);
   check("seeded book: 4 copies (16 Angels x2)", s1.stats.copies === 4, `got ${s1.stats.copies}`);
   check("seeded book: 1 Treasure Hunt, 0 Super Treasure Hunt", s1.stats.th === 1 && s1.stats.sth === 0, `got th ${s1.stats.th} sth ${s1.stats.sth}`);
@@ -261,7 +282,7 @@ console.log("owned-state diff + backup round-trip");
   check("seeded book: Custom Otto is owned x1, no marks", (() => { const r = stateOf(s1, "customotto"); return !!r && r.owned && r.count === 1 && !r.isTh && !r.isSth && !r.isChase; })(), JSON.stringify(stateOf(s1, "customotto")));
   check("seeded book: Lightning McQueen is owned with the Chase mark", (() => { const r = stateOf(s1, "dccarsm1"); return !!r && r.owned && r.count === 1 && r.isChase && !r.isSuperChase && !r.isScavenger; })(), JSON.stringify(stateOf(s1, "dccarsm1")));
   check("seeded book: exactly 3 car-state rows (nothing else marked)", s1.carStates.length === 3, `got ${s1.carStates.length}`);
-  check("seeded book: no chunk-1 entry is owned or marked", !s1.carStates.some((r) => ceByKey.has(r.carKey)));
+  check("seeded book: no imported entry is owned or marked", !s1.carStates.some((r) => ceByKey.has(r.carKey)));
   check("seeded book: no photos (import brings no photos)", s1.stats.photoCount === 0 && s1.photos.length === 0);
 
   // Backup round-trip: export the seeded book, restore into a fresh DB.
@@ -273,13 +294,13 @@ console.log("owned-state diff + backup round-trip");
   const res = await call(ctx2, "importBackup", { json: JSON.stringify(file) });
   check("restore succeeds", res.ok === true, res.error ?? "");
   const s2 = await call(ctx2, "getState", {});
-  check("restored book: catalog total is still 7,303", s2.stats.total === 7303, `got ${s2.stats.total}`);
+  check("restored book: catalog total is still 12,360", s2.stats.total === 12360, `got ${s2.stats.total}`);
   check("restored book: owned/copies/th/sth match the seed exactly", s2.stats.owned === 3 && s2.stats.copies === 4 && s2.stats.th === 1 && s2.stats.sth === 0, JSON.stringify(s2.stats));
   check("restored book: points are still 82 / 82", s2.points.lifetime === 82 && s2.points.balance === 82, `got ${s2.points.lifetime} / ${s2.points.balance}`);
   check("restored book: streak is still 0 / 0", s2.streak.current === 0 && s2.streak.best === 0, JSON.stringify(s2.streak));
   const seededFlags = (s) => s.carStates.map((r) => [r.carKey, r.owned, r.count, r.isTh, r.isSth, r.isChase, r.isSuperChase, r.isScavenger]).sort();
   check("restored book: car states match the seed row for row", eq(seededFlags(s2), seededFlags(s1)), JSON.stringify(seededFlags(s2)));
-  check("restored book: still no chunk-1 entry owned or marked", !s2.carStates.some((r) => ceByKey.has(r.carKey)));
+  check("restored book: still no imported entry owned or marked", !s2.carStates.some((r) => ceByKey.has(r.carKey)));
 
   // A chunk-1 key is a real, known key to the server: marking one owned
   // works and earns the normal +10 (proves the import is live, not just
@@ -291,11 +312,11 @@ console.log("owned-state diff + backup round-trip");
 }
 
 // --- perf (plan §8 method, Bun probe against the NEW catalog) ---------------
-console.log("perf at 7,303 entries");
+console.log("perf at 12,360 entries");
 {
   // Replicates App.tsx's per-filter-cycle ops (same shapes as
   // ~/workspace/hotwheels-catalog-check/perf-probe.mjs, adapted to the
-  // real 7,303-entry CATALOG instead of building a combined set): the
+  // real 12,360-entry CATALOG instead of building a combined set): the
   // haystack is name + details + tag labels, the scan is a linear
   // includes(), grouping is castingBase over the whole set, then a full
   // sort by name, and the known-Map build is the getState one.
@@ -556,12 +577,25 @@ const SEED_HTML = `<!doctype html><html><head><title>seeding</title></head><body
           // List layout renders the full details line per tile
           // (.tile-details); grid/compact do not. Reveal the exact
           // tile, paging "Show more cars" (+120) while it is missing.
-          const findTile = async (details) => {
+          // Variant groups (v90): a variant's tile only renders once
+          // its group card is expanded, so the finder expands the
+          // spot's group first — the group key is the squashed
+          // castingBase of the name (App.tsx castingGroupKey), and
+          // the card carries it as data-group. A search hit on a
+          // member's details auto-expands the group in the app, so
+          // this is a no-op there; it matters for name searches,
+          // where the collapsed group card is the hit.
+          const castingBase = (n) =>
+            n.replace(/^(19|20)\d\d\s+/, "").replace(/\s*\([^)]*\)\s*$/, "").replace(/\s+(II|III|IV|V|2|3|4|5)$/, "");
+          const findTile = async (spot) => {
+            const details = spot.details;
+            const groupKey = strip(castingBase(spot.name));
             // Poll: the search runs on a deferred value, so the tile may
             // take a beat to appear even with no "Show more" button.
             for (let i = 0; i < 24; i++) {
               const found = await evalJs(`(() => [...document.querySelectorAll('.tile-details')].some((p) => (p.textContent || '').trim() === ${JSON.stringify(details)}))()`).catch(() => false);
               if (found) return true;
+              await evalJs(`(() => { const g = document.querySelector('[data-group="${groupKey}"]'); if (!g) return false; const b = g.querySelector('button[aria-expanded="false"]'); if (!b) return false; b.click(); return true; })()`).catch(() => false);
               await evalJs(`(() => { const b = [...document.querySelectorAll('button')].find((x) => (x.textContent || '').trim() === 'Show more cars'); if (b) b.click(); return true; })()`).catch(() => false);
               await sleep(500);
             }
@@ -582,18 +616,18 @@ const SEED_HTML = `<!doctype html><html><head><title>seeding</title></head><body
           for (const spot of SPOTS) {
             check(
               `search by name finds ${spot.name}`,
-              (await setSearch(spot.name)) && (await findTile(spot.details)),
+              (await setSearch(spot.name)) && (await findTile(spot)),
               spot.key,
             );
             check(
               `search by series finds ${spot.name} ("${spot.series}")`,
-              (await setSearch(spot.series)) && (await findTile(spot.details)),
+              (await setSearch(spot.series)) && (await findTile(spot)),
               spot.key,
             );
             // Re-find by name, then open the tile: the detail sheet must
             // show the title plus year, series, color, and wheels.
             await setSearch(spot.name);
-            const tileThere = await findTile(spot.details);
+            const tileThere = await findTile(spot);
             const opened = tileThere && (await openTile(spot));
             await sleep(1200);
             const dlg = await evalJs(`(() => { const d = document.querySelector('div[role="dialog"]'); if (!d) return null; return { title: (d.querySelector('h2')?.textContent || '').trim(), text: d.textContent || '' }; })()`).catch(() => null);

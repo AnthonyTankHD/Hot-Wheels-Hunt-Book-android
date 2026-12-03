@@ -1,0 +1,315 @@
+// Settings panel: import castings from the Complete Edition list — the
+// full Showcase catalog (36,819 cars, 29,039 collapsed releases) —
+// without waiting for that casting's chunk to land. Android app only.
+//
+// The list is searched in-app (deferred search, like the Cars search)
+// and imported through the existing importCastings action, in batches of
+// 500. Imported castings land as custom entries, NOT owned, and earn NO
+// points — the photo rule still applies when one is later marked owned.
+// A casting already in the built-in catalog is left alone and shown as
+// "Already in catalog" (never duplicated, never re-keyed); one already
+// imported shows as "Already imported". One entry per casting name: if
+// several selected releases share a name, only the first is imported —
+// the rest stay in the list for their chunk.
+//
+// The index loads LAZILY (completeEditionIndex.ts) only when the
+// importer is opened — never at startup, never in the main bundle.
+
+import { useDeferredValue, useMemo, useState } from "react";
+import { api } from "./api";
+import { CATALOG } from "./catalog";
+import { squash } from "./ahw-import";
+import { ceDetailsFor, ceHaystack, ceTagsFor, loadCeIndex, type CeIndexRow } from "./completeEditionIndex";
+
+type Props = {
+  onToast: (message: string) => void;
+  onRefresh: () => void;
+  customCars: { carKey: string; name: string }[];
+};
+
+type Status = "catalog" | "imported" | "new";
+
+const RESULT_LIMIT = 50;
+const IMPORT_BATCH = 500;
+
+export function CeImportPanel(props: Props) {
+  const [open, setOpen] = useState(false);
+  const [rows, setRows] = useState<CeIndexRow[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
+  const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
+  const [importing, setImporting] = useState(false);
+  const [importNote, setImportNote] = useState("");
+  const [error, setError] = useState("");
+
+  const catalogNames = useMemo(() => new Set(CATALOG.map((c) => squash(c.n))), []);
+  const customNames = useMemo(() => new Set(props.customCars.map((c) => squash(c.name))), [props.customCars]);
+  // Haystacks are built once per index load, not per keystroke.
+  const haystacks = useMemo(() => (rows ? rows.map(ceHaystack) : null), [rows]);
+
+  const statusOf = (row: CeIndexRow): Status => {
+    const sq = squash(row[0]);
+    if (catalogNames.has(sq)) return "catalog";
+    if (customNames.has(sq)) return "imported";
+    return "new";
+  };
+
+  async function openImporter() {
+    setOpen(true);
+    if (rows) return;
+    setLoading(true);
+    setLoadError("");
+    try {
+      setRows(await loadCeIndex());
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const results = useMemo(() => {
+    if (!rows || !haystacks) return [];
+    const q = deferredQuery.trim().toLowerCase();
+    if (q === "") return [];
+    const out: number[] = [];
+    for (let i = 0; i < rows.length; i++) {
+      if ((haystacks[i] ?? "").includes(q)) {
+        out.push(i);
+        if (out.length >= RESULT_LIMIT) break;
+      }
+    }
+    return out;
+  }, [rows, haystacks, deferredQuery]);
+
+  const matchCount = useMemo(() => {
+    if (!rows || !haystacks) return 0;
+    const q = deferredQuery.trim().toLowerCase();
+    if (q === "") return 0;
+    let n = 0;
+    for (let i = 0; i < rows.length; i++) if ((haystacks[i] ?? "").includes(q)) n++;
+    return n;
+  }, [rows, haystacks, deferredQuery]);
+
+  const selectedNew = useMemo(() => {
+    if (!rows) return [];
+    const out: CeIndexRow[] = [];
+    for (const i of selected) {
+      const row = rows[i];
+      if (row !== undefined && statusOf(row) === "new") out.push(row);
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected, rows, customNames]);
+
+  // Several selected releases can share a casting name; importCastings
+  // keys by name, so only the first of each name can be added in one
+  // pass — the rest would be skipped. Dedupe here and say so.
+  const importable = useMemo(() => {
+    const seen = new Set<string>();
+    const out: CeIndexRow[] = [];
+    let dupes = 0;
+    for (const row of selectedNew) {
+      const sq = squash(row[0]);
+      if (seen.has(sq)) {
+        dupes++;
+        continue;
+      }
+      seen.add(sq);
+      out.push(row);
+    }
+    return { rows: out, dupes };
+  }, [selectedNew]);
+
+  function toggleRow(i: number) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(i)) next.delete(i);
+      else next.add(i);
+      return next;
+    });
+  }
+
+  function selectAllNewOnScreen() {
+    if (!rows) return;
+    setSelected((prev) => {
+      const next = new Set(prev);
+      for (const i of results) {
+        const row = rows[i];
+        if (row !== undefined && statusOf(row) === "new") next.add(i);
+      }
+      return next;
+    });
+  }
+
+  async function importSelected() {
+    if (importable.rows.length === 0 || importing) return;
+    setImporting(true);
+    setError("");
+    setImportNote("");
+    try {
+      const cars = importable.rows.map((row) => ({ name: row[0], tags: ceTagsFor(row), details: ceDetailsFor(row) }));
+      let added = 0;
+      let updated = 0;
+      let skipped = 0;
+      for (let i = 0; i < cars.length; i += IMPORT_BATCH) {
+        const res = await api.importCastings({ cars: cars.slice(i, i + IMPORT_BATCH), overwriteHandAdded: false, overwriteCatalog: false });
+        added += res.added;
+        updated += res.updated;
+        skipped += res.skipped;
+      }
+      setImportNote(
+        `Added ${added} new, refreshed ${updated} existing, left ${skipped} alone. No duplicates — added cars are not owned and earn no points; mark one owned with a photo as usual.`,
+      );
+      props.onToast(`Added ${added} from the Complete Edition list`);
+      setSelected(new Set());
+      props.onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setImporting(false);
+    }
+  }
+
+  return (
+    <div className="build-update">
+      <p className="text-sm font-bold text-[var(--text)]">Import castings from the Complete Edition list</p>
+      <p className="mt-1 text-sm text-[var(--dim)]">
+        Search the full Complete Edition list — all 36,819 Showcase cars, 29,039 releases — and add the ones you want now instead of
+        waiting for their chunk to land. One entry per casting name: if several releases share a name, only the first you pick is added.
+        Added cars are not owned and earn no points; mark one owned with a photo as usual. Cars already in the checklist are never
+        duplicated, and their owned marks, photos and details stay put.
+      </p>
+      {!open && (
+        <div className="mt-2">
+          <button type="button" className="hw-btn px-4 py-3 text-sm font-bold" onClick={() => void openImporter()}>
+            🔎 Open the Complete Edition list
+          </button>
+        </div>
+      )}
+      {open && (
+        <div className="mt-2">
+          {loading && (
+            <p className="text-sm text-[var(--dim)]" role="status">
+              Loading the list…
+            </p>
+          )}
+          {loadError && (
+            <>
+              <p className="text-sm font-semibold text-[var(--accent)]" role="alert">
+                {loadError}
+              </p>
+              <button type="button" className="hw-btn hw-btn-alt mt-2 px-4 py-2 text-sm font-bold" onClick={() => void openImporter()}>
+                Try again
+              </button>
+            </>
+          )}
+          {rows && (
+            <>
+              <label>
+                <span className="sr-only">Search the Complete Edition list</span>
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search by casting, series, year, or color — e.g. 16 Angels"
+                  aria-label="Search the Complete Edition list"
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm outline-none focus:border-[var(--accent)]"
+                />
+              </label>
+              {deferredQuery.trim() === "" && (
+                <p className="mt-2 text-sm text-[var(--dim)]">
+                  {rows.length.toLocaleString()} releases in the list. Type a casting name or series to search.
+                </p>
+              )}
+              {deferredQuery.trim() !== "" && (
+                <>
+                  <p className="mt-2 text-sm text-[var(--dim)]" role="status">
+                    {matchCount.toLocaleString()} match{matchCount === 1 ? "" : "es"}
+                    {matchCount > RESULT_LIMIT ? ` — showing the first ${RESULT_LIMIT}` : ""}
+                  </p>
+                  {results.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <button type="button" className="hw-btn hw-btn-alt px-3 py-2 text-sm font-bold" onClick={selectAllNewOnScreen}>
+                        Select all new on screen
+                      </button>
+                      <button
+                        type="button"
+                        className="hw-btn px-3 py-2 text-sm font-bold"
+                        disabled={importable.rows.length === 0 || importing}
+                        onClick={() => void importSelected()}
+                      >
+                        {importing ? "Importing…" : `➕ Import selected (${importable.rows.length})`}
+                      </button>
+                    </div>
+                  )}
+                  {importable.dupes > 0 && (
+                    <p className="mt-2 text-sm text-[var(--dim)]">
+                      {importable.dupes} selected release{importable.dupes === 1 ? "" : "s"} share{importable.dupes === 1 ? "s" : ""} a casting
+                      name with another selected release — only the first of each name is imported.
+                    </p>
+                  )}
+                  <ul className="mt-2">
+                    {results.map((i) => {
+                      const row = rows[i];
+                      if (row === undefined) return null;
+                      const status = statusOf(row);
+                      const checked = selected.has(i);
+                      const detail = [row[2], row[1], row[3]].filter(Boolean).join(" · ");
+                      return (
+                        <li key={i}>
+                          <label className="mt-1 flex items-start gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm">
+                            <input
+                              type="checkbox"
+                              className="mt-1"
+                              checked={checked}
+                              disabled={status !== "new" || importing}
+                              onChange={() => toggleRow(i)}
+                              aria-label={`Select ${row[0]}${detail ? `, ${detail}` : ""}`}
+                            />
+                            <span className="min-w-0">
+                              <span className="block font-bold text-[var(--text)]">
+                                {row[0]}
+                                {row[7] > 1 ? <span className="font-normal text-[var(--dim)]"> · {row[7]} variants</span> : null}
+                              </span>
+                              {detail && <span className="block text-[var(--dim)]">{detail}</span>}
+                              <span
+                                className={
+                                  status === "new"
+                                    ? "block text-xs font-bold text-[var(--green)]"
+                                    : "block text-xs font-bold text-[var(--dim)]"
+                                }
+                              >
+                                {status === "catalog"
+                                  ? "Already in catalog"
+                                  : status === "imported"
+                                    ? "Already imported"
+                                    : "New — not in the book yet"}
+                              </span>
+                            </span>
+                          </label>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
+              )}
+            </>
+          )}
+          {importNote && (
+            <p className="mt-2 text-sm font-semibold text-[var(--green)]" role="status">
+              {importNote}
+            </p>
+          )}
+          {error && (
+            <p className="mt-2 text-sm font-semibold text-[var(--accent)]" role="alert">
+              {error}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

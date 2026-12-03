@@ -5,6 +5,7 @@ import { SafeAreaTopScrim } from "./sdk-client";
 import { fileToBase64, bytesToBase64 } from "./sdk-client";
 import { api, type ApiResponse } from "./api";
 import { AhwImportPanel } from "./AhwImportPanel";
+import { CeImportPanel } from "./CeImportPanel";
 import { ScanVerifyView, saveScannedPhoto } from "./ScanVerify";
 import { notePhotoHash, sha256Hex } from "./cashable/cashable-hash";
 // v85: cashable reporting pulls in Firebase, so it loads on demand — the
@@ -280,7 +281,10 @@ function compareCars(a: DisplayCar, b: DisplayCar): number {
    (1968)"), a trailing bracketed note ("Bone Shaker (Hardtop)",
    "Batmobile (The Batman)"), or a trailing sequel numeral ("Twin Mill"
    vs "Twin Mill II") — share a group key built from the name with those
-   decorations stripped. Grouping is presentational only: every car
+   decorations stripped. The key is squashed (lowercase, every
+   non-alphanumeric dropped), so "'07 Cadillac Escalade" and
+   "07 Cadillac Escalade" — which differ only by a leading apostrophe —
+   land in the same group. Grouping is presentational only: every car
    keeps its own entry, count, photo, and OWN / TH controls, and no car
    is ever merged or removed. `castingBase` returns the display form of
    the main casting's name; `castingGroupKey` is the comparable key. */
@@ -292,7 +296,7 @@ function castingBase(name: string): string {
 }
 
 function castingGroupKey(name: string): string {
-  return sortKey(castingBase(name));
+  return squashName(castingBase(name));
 }
 
 /* Sort-by-series/game rank: the games first (Unleashed 1, Unleashed 2
@@ -2942,7 +2946,7 @@ function CarsView(props: {
 }) {
   const [query, setQuery] = useState("");
   // v85: the search filters on a deferred value, so typing stays instant
-  // while the (up to 7,303-car) filter + variant grouping + sort run a
+  // while the (up to 12,360-car) filter + variant grouping + sort run a
   // beat behind the keystroke — same pattern Music search already uses.
   const deferredQuery = useDeferredValue(query);
   const filter = props.filter;
@@ -3055,8 +3059,9 @@ function CarsView(props: {
   // two of its cars are in the current filter/search, and each member
   // maps to the group's display base (the main casting's name, taken
   // from its shortest member) and the group's size. Grouping never
-  // merges cars: it only clusters them in the A–Z order and labels
-  // them; every car keeps its own tile, count, and controls.
+  // merges cars: it only clusters them in the list and collapses each
+  // cluster to one group card (see `rows` below); every car keeps its
+  // own entry, count, photo, and OWN / TH controls when expanded.
   const groupInfo = useMemo(() => {
     const byGroup = new Map<string, DisplayCar[]>();
     for (const car of filtered) {
@@ -3119,7 +3124,86 @@ function CarsView(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filtered, sort, groupInfo, props.stateMap]);
 
-  const shown = ordered.slice(0, limit);
+  // Collapsed rows for the list: each variant group becomes ONE row
+  // (one card) whose members sit under it, in the current sort order;
+  // every other car is its own row. A group files at its first member's
+  // position, so its place in the list follows its representative
+  // member whatever the active sort is (A–Z, series, new/old,
+  // own/miss). Pagination counts rows, not cars — one page is 60
+  // entries, and a group entry covers all of its members.
+  type CarRow =
+    | { kind: "single"; car: DisplayCar }
+    | { kind: "group"; key: string; base: string; members: DisplayCar[] };
+  const rows = useMemo<CarRow[]>(() => {
+    const out: CarRow[] = [];
+    const groupRowAt = new Map<string, number>();
+    for (const car of ordered) {
+      if (!groupInfo.has(car.k)) {
+        out.push({ kind: "single", car });
+        continue;
+      }
+      const gk = castingGroupKey(car.n);
+      const at = groupRowAt.get(gk);
+      if (at === undefined) {
+        groupRowAt.set(gk, out.length);
+        out.push({ kind: "group", key: gk, base: groupInfo.get(car.k)?.base ?? castingBase(car.n), members: [car] });
+      } else {
+        (out[at] as Extract<CarRow, { kind: "group" }>).members.push(car);
+      }
+    }
+    return out;
+    // groupInfo is a memo over `filtered`; ordered is a sort of it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ordered, groupInfo]);
+  const shownRows = rows.slice(0, limit);
+  const shownCars = useMemo(
+    () => shownRows.flatMap((r) => (r.kind === "group" ? r.members : [r.car])),
+    [shownRows],
+  );
+  const shown = shownCars;
+
+  // Which groups the user has explicitly expanded or collapsed, by
+  // group key — each entry is scoped to the search query it was made
+  // under. A tap made while browsing (no query) does not carry over
+  // into a search, so a group the user collapsed while browsing still
+  // auto-expands when a later search hits one of its variants, and a
+  // tap made during one search does not leak into the next. With no
+  // entry for the current query, the group follows the search
+  // auto-expand below.
+  const [groupToggles, setGroupToggles] = useState<Map<string, { expanded: boolean; query: string }>>(new Map());
+  // Search auto-expand: a hit on a group's own name needs no expansion
+  // — the group card itself is the hit. A hit only on a member's
+  // details (series, year, color, wheels in the search haystack) auto-
+  // expands that group, so the matching variant is visible instead of
+  // hidden inside a collapsed card.
+  const searchExpandedGroups = useMemo(() => {
+    const q = deferredQuery.trim().toLowerCase();
+    if (!q) return new Set<string>();
+    const out = new Set<string>();
+    const sq = squashName(q);
+    for (const car of filtered) {
+      const g = groupInfo.get(car.k);
+      if (!g) continue;
+      if (sq && squashName(g.base).includes(sq)) continue;
+      if (carSearchHaystackCached(car).includes(q)) out.add(castingGroupKey(car.n));
+    }
+    return out;
+  }, [deferredQuery, filtered, groupInfo]);
+  const isGroupExpanded = (key: string): boolean => {
+    const toggled = groupToggles.get(key);
+    if (toggled !== undefined && toggled.query === deferredQuery.trim().toLowerCase()) return toggled.expanded;
+    return searchExpandedGroups.has(key);
+  };
+  const toggleGroup = (key: string) => {
+    const q = deferredQuery.trim().toLowerCase();
+    setGroupToggles((prev) => {
+      const next = new Map(prev);
+      const prior = prev.get(key);
+      const current = prior !== undefined && prior.query === q ? prior.expanded : searchExpandedGroups.has(key);
+      next.set(key, { expanded: !current, query: q });
+      return next;
+    });
+  };
   const ownedCount = useMemo(
     () => props.all.filter((c) => props.stateMap.get(c.k)?.owned).length,
     [props.all, props.stateMap],
@@ -3455,9 +3539,11 @@ function CarsView(props: {
       </div>
 
       <p className="mt-1 px-1 text-sm font-bold text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.45)]" role="status">
-        Showing {shown.length} of {filtered.length} {filtered.length === 1 ? "car" : "cars"}
+        Showing {variantGroupCount > 0
+          ? `${shownRows.length} of ${rows.length} entries · ${shownCars.length} of ${filtered.length} ${filtered.length === 1 ? "car" : "cars"}`
+          : `${shown.length} of ${filtered.length} ${filtered.length === 1 ? "car" : "cars"}`}
         {targetsOnly ? " · targets only" : ""}
-        {sort === "az" && variantGroupCount > 0
+        {variantGroupCount > 0
           ? ` · ${variantGroupCount} variant ${variantGroupCount === 1 ? "group" : "groups"}`
           : ""}
         {query ? ` for “${query}”` : ""}.
@@ -3505,8 +3591,14 @@ function CarsView(props: {
         >
           {(() => {
             let letter = "";
-            let lastGroupBase: string | null = null;
-            return shown.map((car) => {
+            // One tile per car, in all three layouts — photo tile, name,
+            // tag chips, and the OWN / TH toggles (with the
+            // photo-required requestToggle path); only the arrangement
+            // and CSS change, like the gallery layouts. A variant
+            // renders through this same tile when its group is
+            // expanded, so it keeps its own photo, details, and
+            // controls exactly as before.
+            const carTile = (car: DisplayCar) => {
               const st = props.stateMap.get(car.k);
               const photos = props.photosByCar.get(car.k) ?? [];
               const photo = photos[0];
@@ -3517,16 +3609,6 @@ function CarsView(props: {
               const count = st?.count ?? 0;
               const chips = tagsToChips(car.t, 4);
               const extra = Math.max(0, car.t.length - chips.length);
-              // In the A–Z order a grouped car files under its main
-              // casting, so the letter header follows the casting's
-              // letter; the first member of a group also gets the
-              // group header naming the casting and its variant count.
-              const group = sort === "az" ? groupInfo.get(car.k) : undefined;
-              const dispInitial = sort === "az" ? displayInitial(car) : initialLetter(car.n);
-              const showLetter = sort === "az" && dispInitial !== letter;
-              if (showLetter) letter = dispInitial;
-              const showGroup = Boolean(group) && group?.base !== lastGroupBase;
-              lastGroupBase = group ? group.base : null;
               // The same pieces render in all three layouts — photo
               // tile, name, tag chips, and the OWN / TH toggles (with
               // the photo-required requestToggle path) — only the
@@ -3559,9 +3641,6 @@ function CarsView(props: {
                   {extra > 0 && <span className="tag">+{extra}</span>}
                   {car.custom && <span className="tag tag-custom">MY ADD</span>}
                   {owned && st?.isFavorite && <span className="tag tag-fav">❤️ FAVORITE</span>}
-                  {groupInfo.get(car.k) && (
-                    <span className="tag tag-variant">🔗 {groupInfo.get(car.k)?.size} variants</span>
-                  )}
                   {st && st.count > 1 && <span className="tag tag-year">×{st.count}</span>}
                   {st?.unverified && <span className="tag tag-unverified">UNVERIFIED</span>}
                   {(owned || th) && !st?.unverified && hasUsablePhoto(photos) && <span className="tag tag-verified">✓ PHOTO</span>}
@@ -3626,50 +3705,155 @@ function CarsView(props: {
                   )}
                 </div>
               );
-              return (
-                <div key={car.k} className="contents">
-                  {showLetter && <div className="L" id={letter === "#" ? "car-letter-num" : `car-letter-${letter}`}>{letter}</div>}
-                  {showGroup && group && (
-                    <div className="VG">
-                      <span aria-hidden="true">🔗</span> {group.base}
-                      <span className="VG-n">{group.size} variants · each car keeps its own entry</span>
-                    </div>
-                  )}
-                  {carsSettings.layout === "list" ? (
-                    <div className={`tile tile--list ${owned ? "got" : ""}`}>
-                      {photoTile}
-                      <div className="tile-body">
-                        {nameLine}
-                        {car.x && <p className="tile-details">{car.x}</p>}
-                        <p className="tile-status">
-                          <span className={owned ? "tile-owned" : "tile-not-owned"}>
-                            {owned ? `Owned ×${count}` : "Not owned"}
-                          </span>
-                          {th && <span className="tag tag-th">TREASURE HUNT</span>}
-                          {sth && <span className="tag tag-sth">SUPER TREASURE HUNT</span>}
-                          {disneyRarityChips(st ?? {}).map((c) => (
-                            <span key={c.kind} className={`tag ${c.cls}`}>{c.label}</span>
-                          ))}
-                        </p>
-                        {chipRow}
-                        {toggleRow}
-                      </div>
-                    </div>
-                  ) : carsSettings.layout === "compact" ? (
-                    <div className={`tile tile--compact ${owned ? "got" : ""}`}>
-                      {photoTile}
-                      {nameLine}
-                      <div className={`tile-count ${owned ? "" : "not-owned"}`}>
-                        {owned ? `×${count} owned` : "Not owned"}
-                      </div>
-                      {toggleRow}
-                    </div>
+              return carsSettings.layout === "list" ? (
+                <div className={`tile tile--list ${owned ? "got" : ""}`}>
+                  {photoTile}
+                  <div className="tile-body">
+                    {nameLine}
+                    {car.x && <p className="tile-details">{car.x}</p>}
+                    <p className="tile-status">
+                      <span className={owned ? "tile-owned" : "tile-not-owned"}>
+                        {owned ? `Owned ×${count}` : "Not owned"}
+                      </span>
+                      {th && <span className="tag tag-th">TREASURE HUNT</span>}
+                      {sth && <span className="tag tag-sth">SUPER TREASURE HUNT</span>}
+                      {disneyRarityChips(st ?? {}).map((c) => (
+                        <span key={c.kind} className={`tag ${c.cls}`}>{c.label}</span>
+                      ))}
+                    </p>
+                    {chipRow}
+                    {toggleRow}
+                  </div>
+                </div>
+              ) : carsSettings.layout === "compact" ? (
+                <div className={`tile tile--compact ${owned ? "got" : ""}`}>
+                  {photoTile}
+                  {nameLine}
+                  <div className={`tile-count ${owned ? "" : "not-owned"}`}>
+                    {owned ? `×${count} owned` : "Not owned"}
+                  </div>
+                  {toggleRow}
+                </div>
+              ) : (
+                <div className={`tile ${owned ? "got" : ""}`}>
+                  {photoTile}
+                  {nameLine}
+                  {chipRow}
+                  {toggleRow}
+                </div>
+              );
+            };
+            // One card per variant group: the casting's name, how many
+            // variants it holds, and how many of them are owned (plus
+            // a Treasure Hunt count when any variant is one). Tapping
+            // anywhere on the card expands it to the variant tiles —
+            // each with its own photo, details, and OWN / TH controls
+            // — and tapping again collapses it. The card shows the
+            // representative member's photo (the first member in the
+            // current sort order) and takes the gold `got` highlight
+            // when any variant is owned, like an owned tile.
+            const groupCard = (row: Extract<CarRow, { kind: "group" }>) => {
+              const rep = row.members[0];
+              if (!rep) return null;
+              const photos = props.photosByCar.get(rep.k) ?? [];
+              const photo = photos[0];
+              const size = row.members.length;
+              const ownedCount = row.members.filter((m) => props.stateMap.get(m.k)?.owned).length;
+              const thCount = row.members.filter((m) => props.stateMap.get(m.k)?.isTh).length;
+              const sthCount = row.members.filter((m) => props.stateMap.get(m.k)?.isSth).length;
+              const expanded = isGroupExpanded(row.key);
+              const label = expanded ? `Collapse ${row.base}, ${size} variants` : `Expand ${row.base}, ${size} variants`;
+              const summary = `${size} ${size === 1 ? "variant" : "variants"} · ${ownedCount} of ${size} owned`;
+              const photoButton = (
+                <button type="button" className="tp" onClick={() => toggleGroup(row.key)} aria-label={label} aria-expanded={expanded}>
+                  {photo && photo.url ? (
+                    <img src={photo.thumbUrl ?? photo.url} alt="" loading="lazy" decoding="async" className="tile-photo-img" />
                   ) : (
-                    <div className={`tile ${owned ? "got" : ""}`}>
-                      {photoTile}
+                    <span className="tile-placeholder" aria-hidden="true">
+                      <img src={isDisneyCar(rep) ? disneyCarsImg : logoImg} alt="" className="tile-logo" />
+                    </span>
+                  )}
+                </button>
+              );
+              const nameLine = (
+                <div className="tt" onClick={() => toggleGroup(row.key)}>
+                  {row.base} <span aria-hidden="true">{expanded ? "▾" : "▸"}</span>
+                </div>
+              );
+              const expandButton = (
+                <button
+                  type="button"
+                  className="hw-btn hw-btn-ghost group-expand"
+                  onClick={() => toggleGroup(row.key)}
+                  aria-label={label}
+                  aria-expanded={expanded}
+                >
+                  {expanded ? "▾ Hide variants" : `▸ Show ${size} variants`}
+                </button>
+              );
+              if (carsSettings.layout === "list") {
+                return (
+                  <div className={`tile tile--list tile--group ${ownedCount > 0 ? "got" : ""}`} data-group={row.key}>
+                    {photoButton}
+                    <div className="tile-body">
                       {nameLine}
-                      {chipRow}
-                      {toggleRow}
+                      <p className="tile-details">{summary}</p>
+                      <p className="tile-status">
+                        <span className="tag tag-variant">🔗 {size} variants</span>
+                        {ownedCount > 0 && <span className="tile-owned">✓ {ownedCount} owned</span>}
+                        {thCount > 0 && <span className="tag tag-th">{thCount} TREASURE HUNT</span>}
+                        {sthCount > 0 && <span className="tag tag-sth">{sthCount} SUPER TREASURE HUNT</span>}
+                      </p>
+                      {expandButton}
+                    </div>
+                  </div>
+                );
+              }
+              if (carsSettings.layout === "compact") {
+                return (
+                  <div className={`tile tile--compact tile--group ${ownedCount > 0 ? "got" : ""}`} data-group={row.key}>
+                    {photoButton}
+                    {nameLine}
+                    <div className={`tile-count ${ownedCount > 0 ? "" : "not-owned"}`}>{summary}</div>
+                    {expandButton}
+                  </div>
+                );
+              }
+              return (
+                <div className={`tile tile--group ${ownedCount > 0 ? "got" : ""}`} data-group={row.key}>
+                  {photoButton}
+                  {nameLine}
+                  <p className="tile-details">{summary}</p>
+                  <div className="tg2">
+                    <span className="tag tag-variant">🔗 {size} variants</span>
+                    {ownedCount > 0 && <span className="tag tag-verified">✓ {ownedCount} owned</span>}
+                    {thCount > 0 && <span className="tag tag-th">{thCount} TREASURE HUNT</span>}
+                    {sthCount > 0 && <span className="tag tag-sth">{sthCount} SUPER TREASURE HUNT</span>}
+                  </div>
+                  {expandButton}
+                </div>
+              );
+            };
+            // In the A–Z order a grouped row files under its main
+            // casting, so the letter header follows the casting's
+            // letter; in every other sort the letter headers stay off
+            // exactly as before.
+            return shownRows.map((row) => {
+              const rep = row.kind === "group" ? row.members[0] : row.car;
+              if (!rep) return null;
+              const dispInitial = sort === "az" ? displayInitial(rep) : initialLetter(rep.n);
+              const showLetter = sort === "az" && dispInitial !== letter;
+              if (showLetter) letter = dispInitial;
+              const expanded = row.kind === "group" && isGroupExpanded(row.key);
+              return (
+                <div key={row.kind === "group" ? `group:${row.key}` : row.car.k} className="contents">
+                  {showLetter && <div className="L" id={letter === "#" ? "car-letter-num" : `car-letter-${letter}`}>{letter}</div>}
+                  {row.kind === "group" ? groupCard(row) : carTile(row.car)}
+                  {row.kind === "group" && expanded && (
+                    <div className="variant-members">
+                      {row.members.map((m) => (
+                        <div key={m.k} className="contents">{carTile(m)}</div>
+                      ))}
                     </div>
                   )}
                 </div>
@@ -3679,7 +3863,7 @@ function CarsView(props: {
         </div>
       )}
 
-      {filtered.length > limit && (
+      {rows.length > limit && (
         <button type="button" className="hw-btn hw-btn-ghost mt-4 w-full py-3 font-bold" onClick={() => setLimit((l) => l + 120)}>
           Show more cars
         </button>
@@ -10337,6 +10521,7 @@ function ProfileView(props: {
           </button>
         </div>
         <AhwImportPanel onToast={props.onToast} onRefresh={props.onRefresh} />
+        <CeImportPanel onToast={props.onToast} onRefresh={props.onRefresh} customCars={props.data.customCars} />
         {Capacitor.isNativePlatform() ? (
           <GithubUpdatePanel />
         ) : (

@@ -308,7 +308,7 @@ const builtIndex = at("client", "dist-android", "index.html");
 console.log("stamp + docs");
 {
   const stamp = read(["client", "src", "build-stamp.ts"]);
-  check("stamp is v89-2026-12-02-complete-edition-chunk-1", has(stamp, '"v89-2026-12-02-complete-edition-chunk-1"'));
+  check("stamp is v90-2026-12-02-complete-edition-chunks-2-4-variants", has(stamp, '"v90-2026-12-02-complete-edition-chunks-2-4-variants"'));
   check("shell stays 7 (no native change)", /SHELL_VERSION = 7/.test(stamp));
   const plan = read(["DATA-PLAN.md"]);
   check("DATA-PLAN has a v84 section", has(plan, "## Game gallery layout — header row overflow on phones") && has(plan, "v84"));

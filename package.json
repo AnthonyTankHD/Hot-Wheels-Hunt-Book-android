@@ -10,7 +10,7 @@
     "react-dom": "19.2.5",
     "zod": "4.4.3"
   },
-  "description": "Hot Wheels Hunt Book — a Hot Wheels collection tracker: 7,303-car catalog, ownership / Treasure Hunt tracking, photos, hunt planner, badges, points and Rewards Shop, music player, and video feed. Standalone open-source build (Bun + React + Drizzle + SQLite).",
+  "description": "Hot Wheels Hunt Book — a Hot Wheels collection tracker: 12,360-car catalog, ownership / Treasure Hunt tracking, photos, hunt planner, badges, points and Rewards Shop, music player, and video feed. Standalone open-source build (Bun + React + Drizzle + SQLite).",
   "devDependencies": {
     "@capacitor/android": "^8.0.0",
     "@capacitor/cli": "^8.0.0",

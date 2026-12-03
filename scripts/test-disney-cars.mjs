@@ -106,7 +106,7 @@ check("all 360 Disney keys unique", new Set(keys).size === keys.length);
 check("all Disney keys carry the dc- prefix", keys.every((k) => k.startsWith("dc")));
 const catalogTs = readFileSync(at("server", "src", "catalog.ts"), "utf8");
 const catalogKeys = [...catalogTs.matchAll(/"k":"([^"]+)"/g)].map((m) => m[1]);
-check(`generated catalog has ${catalogKeys.length} entries`, catalogKeys.length === 5188 + 360 + 24 + 1731, `got ${catalogKeys.length}`); // 5188 Nov-12 snapshot + 360 Disney + 24 synced 2027 castings (v71) + 1731 Complete Edition chunk 1 (v89)
+check(`generated catalog has ${catalogKeys.length} entries`, catalogKeys.length === 5188 + 360 + 24 + 1731 + 5057, `got ${catalogKeys.length}`); // 5188 Nov-12 snapshot + 360 Disney + 24 synced 2027 castings (v71) + 1731 Complete Edition chunk 1 (v89) + 5057 Complete Edition chunks 2–4 (v90)
 check("generated catalog keys unique", new Set(catalogKeys).size === catalogKeys.length);
 const nonDc = new Set(catalogKeys.filter((k) => !k.startsWith("dc")));
 check("no Disney key collides with a non-Disney catalog key", keys.every((k) => !nonDc.has(k)));
@@ -185,7 +185,7 @@ check('picker groups include Disney Cars', appTsx.includes('{ code: "C", label: 
 console.log("(e) Disney tile placeholder");
 check("isDisneyCar helper defined (dc key or tag C)", appTsx.includes("function isDisneyCar") && appTsx.includes('car.k.startsWith("dc")') && appTsx.includes('car.t.includes("C")'));
 const placeholderSwaps = (appTsx.match(/\? disneyCarsImg : logoImg/g) ?? []).length;
-check("placeholder swaps to the Cars logo at 8 sites (grid, favorites, car of the day, planner picker, rankings rows, rankings edit rows ×2, rankings picker)", placeholderSwaps === 8);
+check("placeholder swaps to the Cars logo at 9 sites (grid, favorites, car of the day, planner picker, rankings rows, rankings edit rows ×2, rankings picker, variant group card)", placeholderSwaps === 9);
 check("Hot Wheels flame placeholder still used for other cars", appTsx.includes("src={logoImg}"));
 check("grid tile keeps its lock icon", appTsx.includes('className="tile-lock"'));
 
@@ -253,7 +253,7 @@ check("DATA-PLAN has a v79 section", plan.includes("## Disney Cars rarity") && p
 // Stamp + shell (stamp is v79 since the Disney-rarity build; shell 7 since the native plugin change in v78).
 console.log("stamp / shell");
 const stamp = readFileSync(at("client", "src", "build-stamp.ts"), "utf8");
-check('SPLASH_BUILD_STAMP is v89-2026-12-02-complete-edition-chunk-1', stamp.includes('"v89-2026-12-02-complete-edition-chunk-1"'));
+check('SPLASH_BUILD_STAMP is v90-2026-12-02-complete-edition-chunks-2-4-variants', stamp.includes('"v90-2026-12-02-complete-edition-chunks-2-4-variants"'));
 check("SHELL_VERSION is 7 (native plugin changed in v78)", /SHELL_VERSION = 7/.test(stamp));
 
 console.log(`\n${pass} passed, ${fail} failed${fail ? ` — ${failures.join("; ")}` : ""}`);
