@@ -16,17 +16,24 @@ install it on your phone, and you're in. New versions install right over the old
 one and keep everything — your cars, your photos, your points. The app can also
 check for updates itself: **Settings → Check GitHub for updates.**
 
-Current version: **v85** — the big overhaul. The app opens faster (main bundle
-2.24 MB → 473 KB), search keeps up with your typing, and the backup finally
-covers everything.
+Current version: **v91** — Complete Edition chunks 5–7 are in (catalog
+16,853 and climbing), and you can swipe through a casting's variants right
+in its detail sheet.
 
 ## The fun guide
 
 ### The Collection — this is the whole point
 
-- **5,572-car catalog.** Mark cars owned, flag Treasure Hunts and Super
-  Treasure Hunts, add photos of your actual castings, track duplicates, and
-  leave notes for yourself.
+- **16,853-car catalog — and growing.** The Complete Edition import is
+  pulling in the full Hot Wheels list (36,819 cars, 1968–2026), three chunks
+  at a time. Chunks 1–7 are in so far; chunks 8–15 land in v92–v94. Mark
+  cars owned, flag Treasure Hunts and Super Treasure Hunts, add photos of
+  your actual castings, track duplicates, and leave notes for yourself.
+- **One card per casting.** Variants group under the casting name — tap to
+  expand, or swipe left and right in the detail sheet to flip through them.
+- **Settings can pull in a casting right now.** The Complete Edition
+  importer searches the full 36,819-car list inside the app and imports any
+  casting you pick, without waiting for its chunk.
 - **Disney Pixar Cars are in here too** — all 360 of them, with their real
   rarity: Chase, Super Chase, and Scavenger Hunt. (Disney never had Treasure
   Hunts. If somebody tells you otherwise, they're wrong.)
@@ -71,6 +78,12 @@ playlists, albums, artists, the works. Import and export your own `.m3u`
 playlists, watch the flame visualizer while it plays, and run it in the
 background with the Beat That themed player.
 
+### Movies — the theater in your pocket
+
+All five Hot Wheels films — World Race and the four AcceleRacers — stream
+right in the app from the Internet Archive. No downloads, no account. Just
+pick a film and press play.
+
 ### Chat Rooms — the only cloud part
 
 Talk to other collectors in **General, Trading, Show Off, and Treasure
@@ -100,6 +113,15 @@ just answers from your own book.
 2. **No photo, no owned.** Same rule for Treasure Hunts and Disney Chase marks.
 3. **Your data is yours.** Local-first, backup in one file, no account needed
    for anything except chat.
+
+## The full car list
+
+The whole Complete Edition list lives in this repo too:
+[hot-wheels-complete-edition-list.csv](hot-wheels-complete-edition-list.csv)
+(36,819 cars, every column) and
+[hot-wheels-complete-edition-list.pdf](hot-wheels-complete-edition-list.pdf)
+(1,268 pages, A–Z by casting). Source:
+[rabernethy/HotWheelsCompleteList](https://github.com/rabernethy/HotWheelsCompleteList).
 
 ## For builders
 
