@@ -96,19 +96,19 @@ console.log("source: schema + migration 0015");
     MIGRATIONS.length === 15, `got ${MIGRATIONS.length}`);
   check("bundled migrations.ts carries the 0015 index SQL as its last entry",
     has(MIGRATIONS[14] ?? "", "photos_car_key_position_idx") && has(MIGRATIONS[14] ?? "", "targets_month_text_idx"));
-  // The build stamp bump to v87-2026-12-02-game-tag-logos lives in
+  // The build stamp bump to v88-2026-12-02-movie-section lives in
   // client/src/build-stamp.ts, which is outside this slice (frozen
   // for this task) — so this check accepts the current v84 stamp as
   // "not yet bumped" and the v85 stamp as "bumped", and fails on
   // anything else.
   const stamp = read(["client", "src", "build-stamp.ts"]);
-  const stamped = stamp.includes('"v87-2026-12-02-game-tag-logos"')
-    ? "v87-2026-12-02-game-tag-logos"
-    : stamp.includes('"v87-2026-12-02-game-tag-logos"')
-      ? "v87-2026-12-02-game-tag-logos"
+  const stamped = stamp.includes('"v88-2026-12-02-movie-section"')
+    ? "v88-2026-12-02-movie-section"
+    : stamp.includes('"v88-2026-12-02-movie-section"')
+      ? "v88-2026-12-02-movie-section"
       : "unknown";
   console.log(`  info stamp is ${stamped} (v85 bump is outside this slice)`);
-  check("stamp is a known value (v84 pre-bump or v87-2026-12-02-game-tag-logos)",
+  check("stamp is a known value (v84 pre-bump or v88-2026-12-02-movie-section)",
     stamped !== "unknown", `got ${stamped}`);
 }
 

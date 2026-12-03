@@ -3764,3 +3764,70 @@ button.music-settings-row:active { background: rgb(255 255 255 / 0.04); }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* ---- Movies: film list + streaming player (v88) ---- */
+
+.movie-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.movie-card { padding: 8px; text-align: left; }
+.movie-card-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+.movie-card .movie-cover {
+  flex: none;
+  width: 84px;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.movie-cover--title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: #fff;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
+}
+.movie-cover--title b { font-size: 26px; line-height: 1; margin: 0; }
+.movie-cover--title small { color: #fff; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.movie-card-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.movie-card-text b { font-size: 15px; line-height: 1.25; }
+.movie-card-text small { color: #9fb0dc; font-size: 12px; }
+.movie-play {
+  flex: none;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: #f5a623;
+  color: #1a1206;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.movie-video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin-top: 12px;
+  border-radius: 12px;
+  background: #000;
+}
+.movie-player .gallery-head-row { align-items: center; }
+.movie-offline {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid #f5a623;
+  border-radius: 10px;
+  background: rgb(245 166 35 / 0.12);
+  color: #ffd98a;
+  font-size: 14px;
+}

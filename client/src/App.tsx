@@ -32,6 +32,7 @@ const RecognitionWarningDialog = lazy(() =>
 );
 const MusicHub = lazy(() => import("./music/MusicHub").then((m) => ({ default: m.MusicHub })));
 import { checkPhoto } from "./recognition/model";
+import { MoviesView } from "./MoviesView";
 import {
   addHonorable,
   clearRankSlot,
@@ -207,7 +208,7 @@ function initialLetter(name: string): string {
 
 export type State = ApiResponse<typeof api, "getState">;
 type CarState = State["carStates"][number];
-export type Tab = "home" | "cars" | "favorites" | "rankings" | "planner" | "gallery" | "music" | "videos" | "chat" | "rewards" | "profile" | "diagnostics" | "manager" | "recognition";
+export type Tab = "home" | "cars" | "favorites" | "rankings" | "planner" | "gallery" | "music" | "videos" | "movies" | "chat" | "rewards" | "profile" | "diagnostics" | "manager" | "recognition";
 
 export interface DisplayCar {
   k: string;
@@ -1004,6 +1005,7 @@ export function App() {
             onChat={() => setTab("chat")}
             onMusic={() => setTab("music")}
             onVideos={() => setTab("videos")}
+            onMovies={() => setTab("movies")}
             onFavorites={() => setTab("favorites")}
             onRewards={() => setTab("rewards")}
           />
@@ -1078,6 +1080,7 @@ export function App() {
         {tab === "videos" && (
           <VideoFeedView data={data} byKey={derived.byKey} onToast={setToast} onRefresh={refresh} onConfirm={setConfirm} />
         )}
+        {tab === "movies" && <MoviesView onToast={setToast} />}
         {tab === "chat" && (
           <Suspense fallback={<TabLoading />}>
             <ChatRoomsView />
@@ -1870,6 +1873,7 @@ function Sidebar(props: {
         {item("gallery", undefined, "🖼️", "Photo Gallery", String(data.photos.length))}
         {item("gallery", undefined, "🎬", "Videos", String(data.videos.length))}
         {item("videos", undefined, "📺", "Video Feed")}
+        {item("movies", undefined, "🎥", "Movies", "5")}
         {item("recognition", undefined, "🔍", "Recognition")}
         {item("music", undefined, "🎵", "Music", String(data.tracks.length))}
         {item("chat", undefined, "💬", "Chat Rooms")}
@@ -2442,6 +2446,7 @@ function HomeView(props: {
   onChat: () => void;
   onMusic: () => void;
   onVideos: () => void;
+  onMovies: () => void;
   onFavorites: () => void;
   onRewards: () => void;
 }) {
@@ -2762,6 +2767,17 @@ function HomeView(props: {
         </p>
         <button type="button" className="hw-btn mt-3 px-4 py-2.5 text-sm font-bold" onClick={props.onVideos}>
           Open Video Feed
+        </button>
+      </section>
+
+      <section aria-label="Movies" className="pn">
+        <h2 className="hw-h2">🎥 Movies</h2>
+        <p className="mt-1 text-sm text-[var(--dim)]">
+          Hot Wheels World Race and all four AcceleRacers films — they stream from archive.org, so you need
+          internet to watch. Nothing is downloaded, and watching never changes your collection or points.
+        </p>
+        <button type="button" className="hw-btn mt-3 px-4 py-2.5 text-sm font-bold" onClick={props.onMovies}>
+          Open Movies
         </button>
       </section>
 
