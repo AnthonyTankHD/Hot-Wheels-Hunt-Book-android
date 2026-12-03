@@ -5437,6 +5437,101 @@ function GalleryCarCard(props: {
 
 /* ---------------- Game gallery (v82) ---------------- */
 
+// Game-tag logos (v87): the three games with logo files show their logo
+// instead of the tag text — in the gold chip, the filter chips, the tag
+// picker rows, and the viewer caption. Screenshot tags use the
+// "unleashed1" style codes; the Cars-in-games roster filters use
+// "1"/"2"/"R". Both map to the same three logos. Beat That!, Toy Box,
+// Cars (2006), Other game, and "No game tag" have no logo file — they
+// stay plain text, same wording as today. Tag values never change;
+// this is display only.
+const GAME_TAG_LOGOS: Record<string, { src: string; alt: string }> = {
+  unleashed1: { src: unleashed1Img, alt: "Hot Wheels Unleashed" },
+  unleashed2: { src: unleashed2Img, alt: "Hot Wheels Unleashed 2: Turbocharged" },
+  "infinite-rush": { src: infiniteRushImg, alt: "Hot Wheels Infinite Rush" },
+  "1": { src: unleashed1Img, alt: "Unleashed 1" },
+  "2": { src: unleashed2Img, alt: "Unleashed 2" },
+  R: { src: infiniteRushImg, alt: "Infinite Rush" },
+};
+function gameTagLogo(code: string): { src: string; alt: string } | null {
+  return GAME_TAG_LOGOS[code] ?? null;
+}
+
+/* Game-tag picker (v87): a bottom sheet listing every tag with its logo
+   next to the name where one exists. A native <select> cannot show
+   images — on Android it opens the OS picker, which is text-only — so
+   both tag controls (the next-screenshot tag in the gallery header and
+   the per-card retag) are buttons that open this sheet instead. Picking
+   a row calls onSelect with the same code the old <option> values
+   carried, so the saved tag value is unchanged. */
+function GameTagPicker(props: {
+  value: string;
+  onSelect: (code: string) => void;
+  onClose: () => void;
+  label: string;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") props.onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [props.onClose]);
+  const row = (code: string, label: string) => {
+    const logo = code ? gameTagLogo(code) : null;
+    const picked = props.value === code;
+    return (
+      <li key={code || "untagged"}>
+        <button
+          type="button"
+          className="game-tag-picker-row"
+          aria-pressed={picked}
+          onClick={() => {
+            props.onSelect(code);
+            props.onClose();
+          }}
+        >
+          <span className="game-tag-picker-radio" aria-hidden="true">
+            {picked ? "●" : "○"}
+          </span>
+          <span className="game-tag-picker-logo-wrap" aria-hidden="true">
+            {logo ? <img src={logo.src} alt="" /> : null}
+          </span>
+          <span>{label}</span>
+        </button>
+      </li>
+    );
+  };
+  return (
+    <SheetPortal>
+      <div
+        className="fixed inset-0 z-[75] flex items-end justify-center bg-black/55 p-4 sm:items-center"
+        role="dialog"
+        aria-modal="true"
+        aria-label={props.label}
+        onClick={props.onClose}
+      >
+        <div className="hw-dlg-box" onClick={(e) => e.stopPropagation()}>
+          <h2 className="hw-h2" style={{ fontSize: 19 }}>
+            Pick a game
+          </h2>
+          <ul className="game-tag-picker">
+            {row("", "No game tag")}
+            {GAME_SCREENSHOT_GAMES.map((g) => row(g.code, g.label))}
+          </ul>
+          <button
+            type="button"
+            className="hw-btn hw-btn-ghost mt-2 w-full py-3 font-semibold"
+            onClick={props.onClose}
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    </SheetPortal>
+  );
+}
+
 /* The Game gallery half of the Photo Gallery: two clearly separated
    parts. Screenshots are shots from Anthony's games, kept in their own
    table — they never attach to a car, never verify a mark, and never
@@ -5476,6 +5571,11 @@ function GameGalleryView(props: {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [viewShot]);
+  // v87: which screenshot's retag picker is open (screenshot id, or
+  // null). The retag control is a button opening the GameTagPicker
+  // sheet — a native <select> cannot show the game logos.
+  const [retagPickerShot, setRetagPickerShot] = useState<number | null>(null);
+  const retagShot = retagPickerShot === null ? null : data.gameScreenshots.find((s) => s.id === retagPickerShot) ?? null;
   const shownShots = filterGameScreenshots(data.gameScreenshots, props.shotFilter);
   const shotGameCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -5525,20 +5625,27 @@ function GameGalleryView(props: {
           </p>
           {data.gameScreenshots.length > 0 && (
             <div className="gallery-switch mt-2" role="group" aria-label="Screenshot game filter">
-              <button type="button" aria-pressed={props.shotFilter === "all"} onClick={() => props.onShotFilter("all")}>
+              <button
+                type="button"
+                aria-pressed={props.shotFilter === "all"}
+                aria-label={`All screenshots (${data.gameScreenshots.length})`}
+                onClick={() => props.onShotFilter("all")}
+              >
                 All ({data.gameScreenshots.length})
               </button>
               {GAME_SCREENSHOT_GAMES.map((g) => {
                 const n = shotGameCounts.get(g.code) ?? 0;
                 if (n === 0) return null;
+                const logo = gameTagLogo(g.code);
                 return (
                   <button
                     key={g.code}
                     type="button"
                     aria-pressed={props.shotFilter === g.code}
+                    aria-label={`${g.label} (${n})`}
                     onClick={() => props.onShotFilter(g.code)}
                   >
-                    {g.label} ({n})
+                    {logo ? <img src={logo.src} alt={logo.alt} className="game-tag-logo" /> : g.label} ({n})
                   </button>
                 );
               })}
@@ -5546,6 +5653,7 @@ function GameGalleryView(props: {
                 <button
                   type="button"
                   aria-pressed={props.shotFilter === "untagged"}
+                  aria-label={`No game tag (${shotGameCounts.get("untagged")})`}
                   onClick={() => props.onShotFilter("untagged")}
                 >
                   No game tag ({shotGameCounts.get("untagged")})
@@ -5562,6 +5670,7 @@ function GameGalleryView(props: {
             <ul className="game-shots">
               {shownShots.map((s) => {
                 const label = gameScreenshotLabel(s.game);
+                const logo = s.game ? gameTagLogo(s.game) : null;
                 return (
                   <li key={s.id} className="game-shot">
                     {s.url ? (
@@ -5582,23 +5691,25 @@ function GameGalleryView(props: {
                       <div className="game-shot-unavailable">Screenshot unavailable</div>
                     )}
                     <div className="game-shot-meta">
-                      <span className="game-shot-chip">{label ?? "No game tag"}</span>
+                      <span className={`game-shot-chip${logo ? " game-shot-chip--logo" : ""}`}>
+                        {logo ? <img src={logo.src} alt={label ?? "Game screenshot"} className="game-tag-logo" /> : (label ?? "No game tag")}
+                      </span>
                       <span>{new Date(s.createdAt).toLocaleDateString()}</span>
                     </div>
                     <div className="game-shot-actions">
-                      <select
-                        aria-label="Game for this screenshot"
-                        value={s.game}
-                        onChange={(e) => props.onRetagScreenshot(s.id, e.target.value)}
-                        className="game-shot-select"
+                      <button
+                        type="button"
+                        className="game-shot-select game-tag-picker-btn"
+                        aria-label={`Game for this screenshot (currently ${label ?? "No game tag"})`}
+                        onClick={() => setRetagPickerShot(s.id)}
                       >
-                        <option value="">No game tag</option>
-                        {GAME_SCREENSHOT_GAMES.map((g) => (
-                          <option key={g.code} value={g.code}>
-                            {g.label}
-                          </option>
-                        ))}
-                      </select>
+                        {logo ? (
+                          <img src={logo.src} alt={logo.alt} className="game-tag-logo" />
+                        ) : (
+                          <span className="game-tag-picker-btn-label">No game tag</span>
+                        )}
+                        <span aria-hidden="true">▾</span>
+                      </button>
                       <button
                         type="button"
                         aria-label="Delete screenshot"
@@ -5629,9 +5740,15 @@ function GameGalleryView(props: {
                 key={g.code}
                 type="button"
                 aria-pressed={props.gameFilter === g.code}
+                aria-label={`${g.label} (${gameCarCounts.get(g.code) ?? 0})`}
                 onClick={() => props.onGameFilter(g.code)}
               >
-                {g.label} ({gameCarCounts.get(g.code) ?? 0})
+                {gameTagLogo(g.code) ? (
+                  <img src={gameTagLogo(g.code)!.src} alt={gameTagLogo(g.code)!.alt} className="game-tag-logo" />
+                ) : (
+                  g.label
+                )}{" "}
+                ({gameCarCounts.get(g.code) ?? 0})
               </button>
             ))}
           </div>
@@ -5665,7 +5782,14 @@ function GameGalleryView(props: {
                 className="max-h-[80vh] max-w-full object-contain"
               />
               <div className="mt-2 flex items-center justify-between gap-3 text-sm text-white">
-                <span>
+                <span className="game-tag-viewer-label">
+                  {viewShot.game && gameTagLogo(viewShot.game) ? (
+                    <img
+                      src={gameTagLogo(viewShot.game)!.src}
+                      alt={gameTagLogo(viewShot.game)!.alt}
+                      className="game-tag-logo"
+                    />
+                  ) : null}
                   {gameScreenshotLabel(viewShot.game) ?? "No game tag"} ·{" "}
                   {new Date(viewShot.createdAt).toLocaleDateString()}
                 </span>
@@ -5681,6 +5805,14 @@ function GameGalleryView(props: {
             </div>
           </div>
         </SheetPortal>
+      )}
+      {retagShot && (
+        <GameTagPicker
+          value={retagShot.game}
+          onSelect={(code) => props.onRetagScreenshot(retagShot.id, code)}
+          onClose={() => setRetagPickerShot(null)}
+          label="Pick a game for this screenshot"
+        />
       )}
     </div>
   );
@@ -5709,6 +5841,12 @@ function GalleryView(props: {
   const [screenshotBusy, setScreenshotBusy] = useState(false);
   // Game tag for the next screenshot ("" = untagged — the tag is optional).
   const [pendingGame, setPendingGame] = useState("");
+  // v87: the tag picker sheet for the next screenshot. The header tag
+  // control is a button opening the GameTagPicker sheet — a native
+  // <select> cannot show the game logos.
+  const [tagPickerOpen, setTagPickerOpen] = useState(false);
+  const pendingLabel = pendingGame ? gameScreenshotLabel(pendingGame) : null;
+  const pendingLogo = pendingGame ? gameTagLogo(pendingGame) : null;
   // Which screenshots are shown: "all", one game code, or "untagged".
   const [shotFilter, setShotFilter] = useState("all");
   // Which game's cars are shown in Cars in games: "all" or "1" | "2" | "R".
@@ -5928,19 +6066,19 @@ function GalleryView(props: {
           <h2 className="hw-h2">{gallerySettings.section === "game" ? "Game gallery" : "Photo Gallery"}</h2>
           {gallerySettings.section === "game" ? (
             <span className="gallery-head-controls">
-              <select
-                aria-label="Game for the next screenshot"
-                value={pendingGame}
-                onChange={(e) => setPendingGame(e.target.value)}
-                className="game-shot-select"
+              <button
+                type="button"
+                className="game-shot-select game-tag-picker-btn"
+                aria-label={`Game for the next screenshot (currently ${pendingLabel ?? "No game tag"})`}
+                onClick={() => setTagPickerOpen(true)}
               >
-                <option value="">No game tag</option>
-                {GAME_SCREENSHOT_GAMES.map((g) => (
-                  <option key={g.code} value={g.code}>
-                    {g.label}
-                  </option>
-                ))}
-              </select>
+                {pendingLogo ? (
+                  <img src={pendingLogo.src} alt={pendingLogo.alt} className="game-tag-logo" />
+                ) : (
+                  <span className="game-tag-picker-btn-label">No game tag</span>
+                )}
+                <span aria-hidden="true">▾</span>
+              </button>
               <label className="hw-btn cursor-pointer px-4 py-2 text-sm font-bold">
                 {screenshotBusy ? "Adding…" : "Add screenshot"}
                 <input type="file" accept="image/*" className="hidden" onChange={handleScreenshotFile} disabled={screenshotBusy} />
@@ -6187,6 +6325,14 @@ function GalleryView(props: {
             }}
           />
         </Suspense>
+      )}
+      {tagPickerOpen && (
+        <GameTagPicker
+          value={pendingGame}
+          onSelect={setPendingGame}
+          onClose={() => setTagPickerOpen(false)}
+          label="Pick a game for the next screenshot"
+        />
       )}
     </div>
   );

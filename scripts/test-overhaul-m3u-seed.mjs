@@ -206,7 +206,7 @@ check(
 // --- 5. build identity ----------------------------------------------------
 console.log("stamp");
 const stamp = read(["client", "src", "build-stamp.ts"]);
-check('stamp is v86-2026-12-02-favorites-sheet', has(stamp, '"v86-2026-12-02-favorites-sheet"'));
+check('stamp is v87-2026-12-02-game-tag-logos', has(stamp, '"v87-2026-12-02-game-tag-logos"'));
 
 // --- summary --------------------------------------------------------------
 console.log(`\n${pass} passed, ${fail} failed`);

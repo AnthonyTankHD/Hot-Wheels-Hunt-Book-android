@@ -85,8 +85,8 @@ console.log("source wiring");
   check("GalleryView header uses .gallery-head-row", has(app, '<div className="gallery-head-row">'));
   check("game-tag span uses .gallery-head-controls", has(app, '<span className="gallery-head-controls">'));
   check(
-    "header row still holds the game select + Add screenshot",
-    has(app, 'aria-label="Game for the next screenshot"') && has(app, '"Add screenshot"'),
+    "header row still holds the game tag picker button + Add screenshot",
+    has(app, "Game for the next screenshot (currently") && has(app, '"Add screenshot"'),
   );
   check("section switch + sub-view switch untouched", has(app, 'aria-label="Gallery section"') && has(app, 'aria-label="Game gallery view"'));
   // v85 (audit finding 10): the Videos header in the same view used the
@@ -245,7 +245,7 @@ const builtIndex = at("client", "dist-android", "index.html");
           const switches = [...document.querySelectorAll('.gallery-switch button')].map((b) => { const r = b.getBoundingClientRect(); return { t: (b.textContent || '').trim().slice(0, 20), left: Math.round(r.left), right: Math.round(r.right) }; });
           return { vw, scrollX: window.scrollX, docScrollW: de.scrollWidth, docClientW: de.clientWidth,
             h2: [...document.querySelectorAll('.view-anim h2')].map((h) => h.textContent).slice(0, 2),
-            headSelect: rect('.gallery-head-controls select'), headBtn: rect('.gallery-head-controls .hw-btn'),
+            headSelect: rect('.gallery-head-controls .game-tag-picker-btn'), headBtn: rect('.gallery-head-controls .hw-btn'),
             switches, offenders: bad.slice(0, 6) };
         })()`;
         const states = [
@@ -269,9 +269,9 @@ const builtIndex = at("client", "dist-android", "index.html");
             check(`${tag}: nothing sticks out of the viewport`, m && m.offenders.length === 0, m ? m.offenders.join(" | ") : "");
             if (label !== "Collection") {
               check(
-                `${tag}: game-tag select is fully on screen`,
+                `${tag}: game-tag picker button is fully on screen`,
                 m && m.headSelect && m.headSelect.left >= 0 && m.headSelect.right <= m.vw,
-                m && m.headSelect ? JSON.stringify(m.headSelect) : "no select",
+                m && m.headSelect ? JSON.stringify(m.headSelect) : "no picker button",
               );
               check(
                 `${tag}: Add screenshot button is fully on screen`,
@@ -308,7 +308,7 @@ const builtIndex = at("client", "dist-android", "index.html");
 console.log("stamp + docs");
 {
   const stamp = read(["client", "src", "build-stamp.ts"]);
-  check("stamp is v86-2026-12-02-favorites-sheet", has(stamp, '"v86-2026-12-02-favorites-sheet"'));
+  check("stamp is v87-2026-12-02-game-tag-logos", has(stamp, '"v87-2026-12-02-game-tag-logos"'));
   check("shell stays 7 (no native change)", /SHELL_VERSION = 7/.test(stamp));
   const plan = read(["DATA-PLAN.md"]);
   check("DATA-PLAN has a v84 section", has(plan, "## Game gallery layout — header row overflow on phones") && has(plan, "v84"));

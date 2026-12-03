@@ -1593,7 +1593,7 @@ button.gallery-name:active { opacity: 0.75; }
 
 .game-shot-meta {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
   margin-top: 8px;
@@ -1609,6 +1609,113 @@ button.gallery-name:active { opacity: 0.75; }
   color: #3a2503;
   font-size: 11px;
   font-weight: 800;
+}
+
+/* Game-tag logos (v87): the three games with logo files show their logo
+   instead of the tag text — in the gold chip, the filter chips, the tag
+   picker rows, and the viewer caption. The PNGs are transparent, so no
+   black box shows against the gold chip or the dark panels; height-based
+   sizing keeps the wide Unleashed wordmarks and the taller Infinite
+   Rush logo at the same visual height. The .game-shot img rule below
+   would stretch any image inside a shot card to full width, so the logo
+   overrides pin it back to its natural size. */
+.game-tag-logo {
+  display: inline-block;
+  height: 20px;
+  width: auto;
+  object-fit: contain;
+  vertical-align: middle;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.3));
+}
+
+.game-shot-chip--logo { padding: 3px 10px; line-height: 0; }
+
+.game-shot .game-shot-chip--logo img,
+.game-shot-actions .game-tag-logo {
+  width: auto;
+  padding: 0;
+  background: none;
+  border-radius: 0;
+  display: inline-block;
+}
+
+/* Tag picker button (replaces the native <select> for game tags): the
+   same pill look as .game-shot-select, laid out as a row — logo or
+   label on the left, chevron on the right. A native select cannot show
+   images; on Android it opens the OS picker, which is text-only. */
+.game-tag-picker-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.game-tag-picker-btn-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Tag picker sheet rows: radio dot, a fixed logo column (empty for the
+   text-only games, so every label lines up), then the game name. */
+.game-tag-picker {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.game-tag-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+}
+
+.game-tag-picker-row[aria-pressed="true"] { border-color: var(--accent); }
+
+.game-tag-picker-radio {
+  flex: none;
+  width: 20px;
+  text-align: center;
+  color: var(--accent);
+  font-size: 14px;
+}
+
+.game-tag-picker-logo-wrap {
+  width: 64px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.game-tag-picker-logo-wrap img {
+  max-height: 28px;
+  max-width: 64px;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.3));
+}
+
+/* Viewer caption: logo + name + date on one line. */
+.game-tag-viewer-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .game-shot-actions {
