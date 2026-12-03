@@ -14,7 +14,7 @@
 // check so the gap stays visible, with the blocker named in the failure
 // text):
 //  - the v85 stamp: client/src/build-stamp.ts is bumped separately at
-//    integration; this harness checks for "v93-2026-12-03-ce-importer-browse".
+//    integration; this harness checks for "v94-2026-12-03-ce-importer-new-only-filter".
 //
 // The Firebase gap is CLOSED in this same overhaul (it used to be the
 // second expected failure): App.tsx -> cashable/cashable.ts ->
@@ -145,7 +145,7 @@ if (!existsSync(join(dist, "index.html")) || !existsSync(assetsDir)) {
   const stampSrc = read(["client", "src", "build-stamp.ts"]);
   const stamp = /SPLASH_BUILD_STAMP\s*=\s*"([^"]+)"/.exec(stampSrc)?.[1];
   console.log(`  stamp in build-stamp.ts: ${stamp}`);
-  check('stamp is "v93-2026-12-03-ce-importer-browse"', stamp === "v93-2026-12-03-ce-importer-browse",
+  check('stamp is "v94-2026-12-03-ce-importer-new-only-filter"', stamp === "v94-2026-12-03-ce-importer-new-only-filter",
     "build-stamp.ts is bumped separately at integration");
   check("shell stays 7 (no native change)", /SHELL_VERSION = 7/.test(stampSrc));
   const tmp = mkdtempSync(join(tmpdir(), "ota-overhaul-"));

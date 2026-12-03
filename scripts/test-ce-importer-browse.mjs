@@ -51,7 +51,7 @@ function eq(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-const STAMP = "v93-2026-12-03-ce-importer-browse";
+const STAMP = "v94-2026-12-03-ce-importer-new-only-filter";
 const squash = (s) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 // Index rows are positional arrays:
@@ -91,7 +91,7 @@ console.log("source wiring");
   check("browse never renders the whole list at once (no unbounded rows.map)", !has(panel, "rows.map(renderRow)"));
   check("browse and search share one row renderer", has(panel, "browseIndices.map(renderRow)") && has(panel, "results.map(renderRow)"));
   check("browse has a Load more control", has(panel, "Load more"));
-  check("browse shows a 'Showing X of 29,039' count", has(panel, "Showing {browseIndices.length.toLocaleString()} of {rows.length.toLocaleString()} releases"));
+  check("browse shows a 'Showing X of 29,039' count (filtered total when New only is on)", has(panel, "Showing {browseIndices.length.toLocaleString()} of {browseTotal.toLocaleString()}") && has(panel, '{newOnly ? "new releases" : "releases"}'));
   check("browse ends with an end-of-list note when the last page lands", has(panel, "End of list — all"));
   check("selection is one shared set across modes", has(panel, "const [selected, setSelected] = useState<ReadonlySet<number>>(new Set())"));
   check("select-all applies to the visible rows in the active mode", has(panel, "for (const i of visibleIndices)"));

@@ -10,6 +10,15 @@
 // stay selected in the other; "Select all new on screen" applies to
 // the rows currently visible in whichever mode is active.
 //
+// A "New only" toggle (off by default) sits under the mode switch and
+// applies to BOTH modes: when on, only rows with status New are shown
+// — Already in catalog / Already imported rows are hidden — and the
+// counts stay honest (Browse pages through the filtered list with a
+// "Showing X of N new releases" count; Search counts only New
+// matches). Selection + import are unchanged: only New rows are
+// selectable, and importing from the filtered view flips the row to
+// Already imported (so it drops out of the filtered view).
+//
 // Import goes through the existing importCastings action, in batches of
 // 500. Imported castings land as custom entries, NOT owned, and earn NO
 // points — the photo rule still applies when one is later marked owned.
@@ -47,6 +56,7 @@ export function CeImportPanel(props: Props) {
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [mode, setMode] = useState<Mode>("search");
+  const [newOnly, setNewOnly] = useState(false);
   const [browseShown, setBrowseShown] = useState(BROWSE_PAGE);
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
@@ -81,36 +91,61 @@ export function CeImportPanel(props: Props) {
     }
   }
 
+  // Indices of the rows whose status is New — the "New only" filter's
+  // source list. Built once per index load (not per keystroke); the
+  // set form is what the per-keystroke search loop checks.
+  const newIndices = useMemo(() => {
+    if (!rows) return [];
+    const out: number[] = [];
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      if (row !== undefined && statusOf(row) === "new") out.push(i);
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, customNames]);
+  const newSet = useMemo(() => new Set(newIndices), [newIndices]);
+
   const results = useMemo(() => {
     if (!rows || !haystacks) return [];
     const q = deferredQuery.trim().toLowerCase();
     if (q === "") return [];
     const out: number[] = [];
     for (let i = 0; i < rows.length; i++) {
+      if (newOnly && !newSet.has(i)) continue;
       if ((haystacks[i] ?? "").includes(q)) {
         out.push(i);
         if (out.length >= RESULT_LIMIT) break;
       }
     }
     return out;
-  }, [rows, haystacks, deferredQuery]);
+  }, [rows, haystacks, deferredQuery, newOnly, newSet]);
 
   const matchCount = useMemo(() => {
     if (!rows || !haystacks) return 0;
     const q = deferredQuery.trim().toLowerCase();
     if (q === "") return 0;
     let n = 0;
-    for (let i = 0; i < rows.length; i++) if ((haystacks[i] ?? "").includes(q)) n++;
+    for (let i = 0; i < rows.length; i++) {
+      if (newOnly && !newSet.has(i)) continue;
+      if ((haystacks[i] ?? "").includes(q)) n++;
+    }
     return n;
-  }, [rows, haystacks, deferredQuery]);
+  }, [rows, haystacks, deferredQuery, newOnly, newSet]);
 
   // Browse shows the list in its own order (alphabetical by casting),
   // BROWSE_PAGE rows at a time — never all 29,039 in the DOM at once.
+  // With "New only" on, Browse pages through the filtered list
+  // (newIndices) instead of the full list, and browseTotal is the
+  // filtered count — the count line and Load more both read it.
+  const browseTotal = newOnly ? newIndices.length : (rows?.length ?? 0);
   const browseIndices = useMemo(() => {
     if (!rows) return [];
+    const source = newOnly ? newIndices : null;
+    if (source) return source.slice(0, Math.min(browseShown, source.length));
     const n = Math.min(browseShown, rows.length);
     return Array.from({ length: n }, (_, k) => k);
-  }, [rows, browseShown]);
+  }, [rows, browseShown, newOnly, newIndices]);
 
   // The rows currently on screen in whichever mode is active — what
   // "Select all new on screen" applies to. In search mode this is
@@ -169,7 +204,7 @@ export function CeImportPanel(props: Props) {
   }
 
   function loadMoreBrowse() {
-    setBrowseShown((prev) => Math.min(rows?.length ?? prev, prev + BROWSE_PAGE));
+    setBrowseShown((prev) => Math.min(browseTotal, prev + BROWSE_PAGE));
   }
 
   async function importSelected() {
@@ -318,6 +353,21 @@ export function CeImportPanel(props: Props) {
                   </button>
                 ))}
               </div>
+              <div className="targets-only-row mt-2">
+                <button
+                  type="button"
+                  className="targets-only-toggle"
+                  aria-pressed={newOnly}
+                  onClick={() => setNewOnly((v) => !v)}
+                >
+                  ✨ New only
+                </button>
+                <span className="targets-only-note">
+                  {newOnly
+                    ? `${newIndices.length.toLocaleString()} new — not in the book yet`
+                    : "Show only castings not in the book yet"}
+                </span>
+              </div>
               {mode === "search" && (
                 <>
                   <label>
@@ -333,13 +383,15 @@ export function CeImportPanel(props: Props) {
                   </label>
                   {deferredQuery.trim() === "" && (
                     <p className="mt-2 text-sm text-[var(--dim)]">
-                      {rows.length.toLocaleString()} releases in the list. Type a casting name or series to search.
+                      {newOnly
+                        ? `${newIndices.length.toLocaleString()} new releases in the list. Type a casting name or series to search.`
+                        : `${rows.length.toLocaleString()} releases in the list. Type a casting name or series to search.`}
                     </p>
                   )}
                   {deferredQuery.trim() !== "" && (
                     <>
                       <p className="mt-2 text-sm text-[var(--dim)]" role="status">
-                        {matchCount.toLocaleString()} match{matchCount === 1 ? "" : "es"}
+                        {matchCount.toLocaleString()} {newOnly ? "new " : ""}match{matchCount === 1 ? "" : "es"}
                         {matchCount > RESULT_LIMIT ? ` — showing the first ${RESULT_LIMIT}` : ""}
                       </p>
                       {results.length > 0 && importActions}
@@ -351,18 +403,21 @@ export function CeImportPanel(props: Props) {
               {mode === "browse" && (
                 <>
                   <p className="mt-2 text-sm text-[var(--dim)]" role="status">
-                    Showing {browseIndices.length.toLocaleString()} of {rows.length.toLocaleString()} releases
+                    Showing {browseIndices.length.toLocaleString()} of {browseTotal.toLocaleString()}{" "}
+                    {newOnly ? "new releases" : "releases"}
                   </p>
                   {importActions}
                   <ul className="mt-2">{browseIndices.map(renderRow)}</ul>
-                  {browseShown < rows.length ? (
+                  {browseShown < browseTotal ? (
                     <div className="mt-2">
                       <button type="button" className="hw-btn hw-btn-alt px-4 py-2 text-sm font-bold" onClick={loadMoreBrowse}>
                         Load more
                       </button>
                     </div>
                   ) : (
-                    <p className="mt-2 text-sm text-[var(--dim)]">End of list — all {rows.length.toLocaleString()} releases shown.</p>
+                    <p className="mt-2 text-sm text-[var(--dim)]">
+                      End of list — all {browseTotal.toLocaleString()} {newOnly ? "new " : ""}releases shown.
+                    </p>
                   )}
                 </>
               )}

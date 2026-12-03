@@ -253,7 +253,7 @@ check("DATA-PLAN has a v79 section", plan.includes("## Disney Cars rarity") && p
 // Stamp + shell (stamp is v79 since the Disney-rarity build; shell 7 since the native plugin change in v78).
 console.log("stamp / shell");
 const stamp = readFileSync(at("client", "src", "build-stamp.ts"), "utf8");
-check('SPLASH_BUILD_STAMP is v93-2026-12-03-ce-importer-browse', stamp.includes('"v93-2026-12-03-ce-importer-browse"'));
+check('SPLASH_BUILD_STAMP is v94-2026-12-03-ce-importer-new-only-filter', stamp.includes('"v94-2026-12-03-ce-importer-new-only-filter"'));
 check("SHELL_VERSION is 7 (native plugin changed in v78)", /SHELL_VERSION = 7/.test(stamp));
 
 console.log(`\n${pass} passed, ${fail} failed${fail ? ` — ${failures.join("; ")}` : ""}`);

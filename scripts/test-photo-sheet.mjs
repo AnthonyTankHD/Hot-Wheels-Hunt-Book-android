@@ -276,7 +276,7 @@ setTimeout(() => {
 console.log("stamp + docs");
 {
   const stamp = read(["client", "src", "build-stamp.ts"]);
-  check("stamp is v93-2026-12-03-ce-importer-browse", has(stamp, '"v93-2026-12-03-ce-importer-browse"'));
+  check("stamp is v94-2026-12-03-ce-importer-new-only-filter", has(stamp, '"v94-2026-12-03-ce-importer-new-only-filter"'));
   check("shell stays 7 (no native change)", /SHELL_VERSION = 7/.test(stamp));
   const plan = read(["DATA-PLAN.md"]);
   check("DATA-PLAN has a v80 section", has(plan, "## Photo required sheet opens below the viewport") && has(plan, "v80"));
