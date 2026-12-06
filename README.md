@@ -1,4 +1,4 @@
-# Hot Wheels Hunt Book — Android
+# Hot Wheels Hunt Book Complete Edition — Android
 
 **Your whole Hot Wheels collection, in your pocket. Hunt it. Log it. Show it off.**
 
@@ -16,24 +16,19 @@ install it on your phone, and you're in. New versions install right over the old
 one and keep everything — your cars, your photos, your points. The app can also
 check for updates itself: **Settings → Check GitHub for updates.**
 
-Current version: **v91** — Complete Edition chunks 5–7 are in (catalog
-16,853 and climbing), and you can swipe through a casting's variants right
-in its detail sheet.
+Current version: **v99** — the Complete Edition overhaul is done. The whole
+Showcase catalog is in — 29,706 cars — and the name cleanup is finished:
+3,325 display names cleaned, so the list finally reads right.
 
 ## The fun guide
 
 ### The Collection — this is the whole point
 
-- **16,853-car catalog — and growing.** The Complete Edition import is
-  pulling in the full Hot Wheels list (36,819 cars, 1968–2026), three chunks
-  at a time. Chunks 1–7 are in so far; chunks 8–15 land in v92–v94. Mark
-  cars owned, flag Treasure Hunts and Super Treasure Hunts, add photos of
-  your actual castings, track duplicates, and leave notes for yourself.
+- **29,706-car catalog.** Mark cars owned, flag Treasure Hunts and Super
+  Treasure Hunts, add photos of your actual castings, track duplicates, and
+  leave notes for yourself.
 - **One card per casting.** Variants group under the casting name — tap to
   expand, or swipe left and right in the detail sheet to flip through them.
-- **Settings can pull in a casting right now.** The Complete Edition
-  importer searches the full 36,819-car list inside the app and imports any
-  casting you pick, without waiting for its chunk.
 - **Disney Pixar Cars are in here too** — all 360 of them, with their real
   rarity: Chase, Super Chase, and Scavenger Hunt. (Disney never had Treasure
   Hunts. If somebody tells you otherwise, they're wrong.)
