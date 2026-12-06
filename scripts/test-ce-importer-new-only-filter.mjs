@@ -9,6 +9,10 @@
 // defaults OFF, so the current flow is unchanged; selection + import
 // are unchanged (only New rows are selectable, same import flow, and
 // importing from the filtered view flips the row to Already imported).
+// At v97 the import is COMPLETE — 0 New rows remain — so this suite
+// asserts the empty-filter end state (0 new matches, "Showing 0 of 0
+// new releases", import button at (0) and disabled) instead of the
+// v94/v96 showing/import flow.
 //
 // Source checks + a live headless-Chromium check against the real
 // built client. The live section needs a Chromium binary
@@ -50,7 +54,7 @@ function eq(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-const STAMP = "v96-2026-12-05-complete-edition-chunks-11-13";
+const STAMP = "v97-2026-12-05-complete-edition-chunks-14-15";
 const squash = (s) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 // Index rows are positional arrays:
@@ -60,21 +64,21 @@ const indexRows = index.rows;
 
 // Deterministic picks from the index + catalog (not hardcoded names):
 // FILTER_CAT = first row of page 1 already in the built-in catalog;
-// FILTER_NEW = the first New row overall (page 1 has no New row left
-// at v96); NEW_TOTAL = how many of the 29,039 rows are New in an
-// empty book (customCars empty, so New = name not in the catalog);
-// NEW_INDICES = the filtered Browse source list, in index order.
+// NEW_TOTAL = how many of the 29,039 rows are New in an empty book
+// (customCars empty, so New = name not in the catalog) — 0 at v97,
+// the import is complete. NEW_INDICES = the filtered Browse source
+// list, in index order (empty at v97).
 // CAT_QUERY = a query whose matches are ALL catalog rows (0 New) —
-// the search-hiding proof. OVER_QUERY = a query with > 50 New
-// matches, to prove the search cap still applies under the filter.
+// the search-hiding proof. OVER_QUERY = a query with > 50 matches
+// overall (0 of them New at v97) — the cap proof still holds with
+// the filter off.
 const catalogNames = new Set(CATALOG.map((c) => squash(c.n)));
 const isNew = (r) => !catalogNames.has(squash(r[0]));
 const page1 = indexRows.slice(0, 50);
 const FILTER_CAT = page1.find((r) => !isNew(r));
 const newIndices = indexRows.map((r, i) => (isNew(r) ? i : -1)).filter((i) => i >= 0);
-// Page 1 has no New row left at v96 (chunks 11–13 filled them in), so
-// FILTER_NEW is the first New row of the whole index, not of page 1.
-const FILTER_NEW = indexRows[newIndices[0]];
+// At v97 newIndices is empty (import complete) — FILTER_NEW and
+// NEW_2024 below are undefined by construction.
 const NEW_TOTAL = newIndices.length;
 const ceHaystack = (row) => `${row[0]} ${row[1]} ${row[2]} ${row[3]}`.toLowerCase();
 const CAT_QUERY = "16 Angels";
@@ -91,7 +95,7 @@ console.log("source wiring");
 {
   const panel = read(["client", "src", "CeImportPanel.tsx"]);
   check("CeImportPanel.tsx exists", existsSync(at("client", "src", "CeImportPanel.tsx")));
-  check("stamp is v95", has(read(["client", "src", "build-stamp.ts"]), `"${STAMP}"`));
+  check("stamp is v97", has(read(["client", "src", "build-stamp.ts"]), `"${STAMP}"`));
   check("shell stays 7 (no native change)", /SHELL_VERSION = 7/.test(read(["client", "src", "build-stamp.ts"])));
   check("panel has a New only toggle", has(panel, "New only"));
   check("New only is a toggle button with aria-pressed", has(panel, "aria-pressed={newOnly}"));
@@ -114,12 +118,12 @@ console.log("source wiring");
   check("loader still dynamic-imports the index (lazy, not static)", has(read(["client", "src", "completeEditionIndex.ts"]), 'import("./complete-edition-index.json")'));
   check("panel has no static import of the index", !has(panel, "complete-edition-index.json"));
   check("picks: page 1 has a catalog row for the hiding check", FILTER_CAT !== undefined, FILTER_CAT?.[0]);
-  check("picks: a first New row exists for the showing/import check", FILTER_NEW !== undefined, FILTER_NEW?.[0]);
-  check("picks: the filtered list is a real subset (not everything, not nothing)", NEW_TOTAL > 0 && NEW_TOTAL < indexRows.length, `${NEW_TOTAL} of ${indexRows.length}`);
+  check("picks: no New rows remain (import complete — NEW_TOTAL is 0)", NEW_TOTAL === 0, `${NEW_TOTAL} New rows left`);
+  check("picks: the filtered list is empty (0 of 29,039)", newIndices.length === 0, `${newIndices.length} filtered rows`);
   check(`picks: "${CAT_QUERY}" matches ${CAT_ALL} rows and 0 of them are New`, CAT_ALL > 0 && CAT_NEW === 0, `${CAT_ALL} all / ${CAT_NEW} new`);
-  check(`picks: "${OVER_QUERY}" has ${OVER_NEW} New matches (over the 50 cap)`, OVER_NEW > 50, `${OVER_NEW} new of ${OVER_ALL}`);
-  check("picks: a New 2024 row exists for the filtered-search check", NEW_2024 !== undefined, NEW_2024?.[0]);
-  console.log(`  info picks: CAT=${JSON.stringify(FILTER_CAT?.[0])} NEW=${JSON.stringify(FILTER_NEW?.[0])} NEW_TOTAL=${NEW_TOTAL} NEW_2024=${JSON.stringify(NEW_2024?.[0])} (${NEW_2024_COUNT}) OVER=${OVER_QUERY} (${OVER_NEW} new of ${OVER_ALL})`);
+  check(`picks: "${OVER_QUERY}" has 0 New matches (import complete)`, OVER_NEW === 0, `${OVER_NEW} new of ${OVER_ALL}`);
+  check("picks: no New 2024 row exists (import complete)", NEW_2024 === undefined && NEW_2024_COUNT === 0, `${NEW_2024_COUNT} New 2024 rows`);
+  console.log(`  info picks: CAT=${JSON.stringify(FILTER_CAT?.[0])} NEW_TOTAL=${NEW_TOTAL} NEW_2024_COUNT=${NEW_2024_COUNT} OVER=${OVER_QUERY} (${OVER_NEW} new of ${OVER_ALL})`);
 }
 
 // --- live: New-only filter flow in the real built client --------------------
@@ -401,20 +405,19 @@ const SEED_HTML = `<!doctype html><html><head><title>seeding</title></head><body
             await poll(async () => (await rowCount()) === NEW_2024_COUNT, 12, 500),
             `got ${await rowCount()}`,
           );
-          check(
-            `search "2024" still finds the New row "${NEW_2024[0]}" with the filter on`,
-            (await rowWithStatus(NEW_2024[0], "New — not in the book yet")) === true,
-          );
+          // (v94/v96: this search found the New row NEW_2024 here. At
+          // v97 there is no New 2024 row — the 0-row count above is the
+          // proof the filter hides every catalog row.)
           check("no 'Already in catalog' row survives the filter in Search", (await panelLacks("Already in catalog")) === true);
           check("search box accepts an over-cap query", (await setSearch("Search the Complete Edition list", OVER_QUERY)) === true);
           check(
-            `search "${OVER_QUERY}" (${OVER_NEW} New matches) still caps at 50 shown rows with the filter on`,
-            await poll(async () => (await rowCount()) === 50, 12, 500),
+            `search "${OVER_QUERY}" shows 0 rows with the filter on (0 New of ${OVER_ALL} matches)`,
+            await poll(async () => (await rowCount()) === 0, 12, 500),
             `got ${await rowCount()}`,
           );
           check(
-            `search still reports the filtered match count with the 50-row note`,
-            (await panelHas(`${OVER_NEW.toLocaleString()} new matches — showing the first 50`)) === true,
+            `search still reports the filtered match count ("0 new matches", no 50-row note at 0)`,
+            (await panelHas("0 new matches")) === true && (await panelLacks("showing the first 50")) === true,
             "filtered match-count line missing or changed",
           );
           check("toggling New only off restores the full search", (await clickPanelButton("New only")) === true);
@@ -424,7 +427,11 @@ const SEED_HTML = `<!doctype html><html><head><title>seeding</title></head><body
             "full match-count line missing",
           );
 
-          // --- Browse: filter pages through the New list only -------------
+          // --- Browse: the filtered list is empty at v97 -----------------
+          // (v94/v96: the filter paged through NEW_TOTAL New rows. At
+          // v97 NEW_TOTAL is 0, so Browse shows "Showing 0 of 0 new
+          // releases", no Load more button, and the end-of-list note
+          // straight away; the import button sits at (0) and disabled.)
           check("switching to Browse works", (await clickPanelButton("Browse")) === true);
           check(
             "browse shows 'Showing 50 of 29,039 releases' with the filter off",
@@ -433,97 +440,42 @@ const SEED_HTML = `<!doctype html><html><head><title>seeding</title></head><body
           );
           check("toggling New only on works (browse)", (await clickPanelButton("New only")) === true);
           check(
-            `browse shows 'Showing 50 of ${NEW_TOTAL.toLocaleString()} new releases' with the filter on`,
-            await poll(async () => panelHas(`Showing 50 of ${NEW_TOTAL.toLocaleString()} new releases`)),
+            "browse shows 'Showing 0 of 0 new releases' with the filter on",
+            await poll(async () => panelHas("Showing 0 of 0 new releases")),
             "filtered browse count line missing",
           );
-          const filtered50 = await rowNames();
-          check(`browse first filtered row is the first New row ("${FILTER_NEW[0]}")`, filtered50[0] === FILTER_NEW[0], `got ${JSON.stringify(filtered50[0])}`);
-          check("browse filtered rows are the first 50 New rows in index order", eq(filtered50, newIndices.slice(0, 50).map((i) => indexRows[i][0])), "order drifted");
+          check(
+            "browse shows 0 rows with the filter on",
+            await poll(async () => (await rowCount()) === 0, 12, 500),
+            `got ${await rowCount()}`,
+          );
           check(`browse hides the catalog row "${FILTER_CAT[0]}" with the filter on`, (await panelLacks(FILTER_CAT[0])) === true);
           check("no 'Already in catalog' row survives the filter in Browse", (await panelLacks("Already in catalog")) === true);
-
-          // --- Load more pages through the filtered list -------------------
-          // (v96: NEW_TOTAL is 80 — chunks 11–13 filled nearly all the
-          // remaining castings — so one Load more already shows the
-          // whole filtered list. The expectations below are driven by
-          // NEW_TOTAL, not a hardcoded 100, so they still hold when
-          // chunks 14–15 shrink the list further.)
-          check("Load more appends the next 50 filtered rows", (await clickPanelButton("Load more")) === true);
-          const afterLoadMore = Math.min(100, NEW_TOTAL);
           check(
-            `browse shows ${afterLoadMore} rows after Load more ("Showing ${afterLoadMore} of ${NEW_TOTAL.toLocaleString()} new releases")`,
-            await poll(async () => (await rowCount()) === afterLoadMore && (await panelHas(`Showing ${afterLoadMore} of ${NEW_TOTAL.toLocaleString()} new releases`)), 12, 500),
-            `got ${await rowCount()}`,
-          );
-          const filteredAfter = await rowNames();
-          if (NEW_TOTAL >= 100) {
-            check("browse 100th filtered row is the 100th New row", filteredAfter[99] === indexRows[newIndices[99]][0], `got ${JSON.stringify(filteredAfter[99])}`);
-          } else {
-            check("browse last filtered row is the last New row", filteredAfter[NEW_TOTAL - 1] === indexRows[newIndices[NEW_TOTAL - 1]][0], `got ${JSON.stringify(filteredAfter[NEW_TOTAL - 1])}`);
-          }
-          check("browse first 50 filtered rows are unchanged after Load more", eq(filteredAfter.slice(0, 50), filtered50), "first page moved");
-          // The filtered list is only NEW_TOTAL rows: after the two
-          // pages above (50 + Load more), ceil(NEW_TOTAL / 50) - 2
-          // more Load-more taps reach the end — the end-of-list state
-          // the full 29,039-row list could never reach live.
-          for (let k = 0; k < Math.max(0, Math.ceil(NEW_TOTAL / 50) - 2); k++) {
-            await clickPanelButton("Load more");
-            await sleep(300);
-          }
-          check(
-            `browse reaches the filtered end of list (${NEW_TOTAL} rows)`,
-            await poll(async () => (await rowCount()) === NEW_TOTAL, 12, 500),
-            `got ${await rowCount()}`,
+            "no Load more button in the empty filtered view",
+            (await panelHas("Load more")) === false,
+            "Load more shown with 0 filtered rows",
           );
           check(
-            `browse shows the filtered end-of-list note ("End of list — all ${NEW_TOTAL.toLocaleString()} new releases shown.")`,
-            (await panelHas(`End of list — all ${NEW_TOTAL.toLocaleString()} new releases shown.`)) === true,
+            'browse shows the filtered end-of-list note ("End of list — all 0 new releases shown.")',
+            (await panelHas("End of list — all 0 new releases shown.")) === true,
+          );
+          check(
+            "import button reads 'Import selected (0)' and is disabled in the filtered view",
+            (await evalJs(`(() => { const p = ${panelJs}; const b = [...p.querySelectorAll('button')].find((x) => (x.textContent || '').includes('Import selected')); return b ? (b.textContent || '').includes('(0)') && b.disabled : false; })()`)) === true,
+            "import button is enabled or non-zero",
           );
 
           // --- Toggle off restores the full list ---------------------------
           check("toggling New only off works (browse, end of list)", (await clickPanelButton("New only")) === true);
           check(
             "browse is back to the full list with the filter off",
-            await poll(async () => panelHas(`Showing ${NEW_TOTAL} of 29,039 releases`)),
+            await poll(async () => panelHas("Showing 50 of 29,039 releases")),
             "full browse count line missing",
           );
           check(
             `catalog row "${FILTER_CAT[0]}" is back with the filter off`,
             (await rowWithStatus(FILTER_CAT[0], "Already in catalog")) === true,
-          );
-
-          // --- Import from the filtered view -------------------------------
-          check("toggling New only on works (browse, import round)", (await clickPanelButton("New only")) === true);
-          const selectRow = async (name) =>
-            evalJs(`(() => { const p = ${panelJs}; const l = [...p.querySelectorAll('ul li label')].find((x) => (x.textContent || '').includes(${JSON.stringify(name)}) && (x.textContent || '').includes('New — not in the book yet')); if (!l) return false; const cb = l.querySelector('input[type="checkbox"]'); if (!cb || cb.disabled) return false; cb.click(); return cb.checked; })()`).catch(() => false);
-          check(`selecting "${FILTER_NEW[0]}" in the filtered view works`, (await selectRow(FILTER_NEW[0])) === true);
-          check(
-            "import button counts the 1 selected casting in the filtered view",
-            (await panelHas("Import selected (1)")) === true,
-          );
-          const importClicked = await clickPanelButton("Import selected (1)");
-          check("import button imports the 1 selected casting", importClicked === true);
-          check(
-            "import reports 'Added 1 new'",
-            await poll(async () => panelHas("Added 1 new")),
-            "import result line missing",
-          );
-          check(
-            "imported row drops out of the filtered view (no longer New)",
-            await poll(async () => (await panelLacks(FILTER_NEW[0])) === true, 12, 500),
-            "imported row still shown in the filtered view",
-          );
-          check(
-            `filtered count drops by one ("Showing ${NEW_TOTAL - 1} of ${NEW_TOTAL - 1} new releases")`,
-            await poll(async () => panelHas(`Showing ${NEW_TOTAL - 1} of ${NEW_TOTAL - 1} new releases`)),
-            "filtered count never dropped",
-          );
-          check("toggling New only off works (after import)", (await clickPanelButton("New only")) === true);
-          check(
-            "imported row flips to 'Already imported' with the filter off",
-            await poll(() => rowWithStatus(FILTER_NEW[0], "Already imported")),
-            "status never flipped",
           );
 
           // --- Layout: no horizontal overflow at 390px and 360px ------------

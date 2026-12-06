@@ -18,7 +18,8 @@
 //     singletons, 6209_27 Light Blue and 6209_29 Magenta — two
 //     distinct 1968 Original Sixteen display-set rows sharing the
 //     name "Silhouette").
-// Final catalog after chunks 1–13 is 26,844 entries (21,764 + 5,080).
+// Final catalog after chunks 1–13 was 26,844 entries (21,764 + 5,080);
+// the cumulative catalog is now 29,706 after chunks 14–15 (v97).
 // The CSV is ordered by chunk (chunk 1 = rows 1–1,731, chunk 2 =
 // 1,732–3,433, chunk 3 = 3,434–5,182, chunk 4 = 5,183–6,788,
 // chunk 5 = 6,789–8,418, chunk 6 = 8,419–9,816, chunk 7 =
@@ -28,7 +29,7 @@
 // below are rows 16,193–21,272. Chunk 12 holds the 2 QA rows.
 // Chunk 1 keeps its own suite (test-complete-edition-chunk-1.mjs, now
 // run against the cumulative catalog); the owned-state diff + backup
-// round-trip live there and cover all 21,272 import rows. This suite
+// round-trip live there and cover all 24,134 import rows. This suite
 // covers the delta.
 //
 // Per-chunk verification checklist (plan §9) covered here:
@@ -52,12 +53,12 @@
 //      genuinely different castings sharing every displayed field
 //      (two in chunk 11, one spanning chunks 11–12 — see the
 //      "no duplicates" section).
-//   6. Search feel at 26,844: the live section types a query and
+//   6. Search feel at 29,706: the live section types a query and
 //      reports the wall time until the filtered list settles (printed,
 //      not graded — the phone estimate is what the ship report judges).
 //   7. Perf patch (v96): the full-catalog A–Z order is memoized —
 //      the empty-query cycle reuses it instead of re-sorting
-//      26,844 cars per keystroke (see the "perf patch" section).
+//      29,706 cars per keystroke (see the "perf patch" section).
 //
 // Source checks + a small live harness (real server actions against a
 // fresh in-memory SQLite DB, bun:sqlite + drizzle) + a live
@@ -150,12 +151,12 @@ console.log("source wiring");
   // New rows: everything after the 16,192 chunks 1–10 rows (CSV ordered
   // by chunk). Per-chunk slices: chunk 11 = rows 16,193–17,899,
   // chunk 12 = 17,900–19,702, chunk 13 = 19,703–21,272.
-  const ceNew = ceData.slice(16192);
+  const ceNew = ceData.slice(16192, 21272);
   const c11 = ceData.slice(16192, 17899);
   const c12 = ceData.slice(17899, 19702);
-  const c13 = ceData.slice(19702);
-  check("catalog has 26,844 entries (21,764 + 5,080)", CATALOG.length === 26844, `got ${CATALOG.length}`);
-  check("complete-edition.csv has 21,272 data rows (chunks 1–13)", ceData.length === 21272, `got ${ceData.length}`);
+  const c13 = ceData.slice(19702, 21272);
+  check("catalog has 29,706 entries (26,844 + 2,862)", CATALOG.length === 29706, `got ${CATALOG.length}`);
+  check("complete-edition.csv has 24,134 data rows (chunks 1–15)", ceData.length === 24134, `got ${ceData.length}`);
   check("chunks 11–13 add 5,080 new rows", ceNew.length === 5080, `got ${ceNew.length}`);
   check("chunk slices are 1,707 / 1,803 / 1,570 rows", c11.length === 1707 && c12.length === 1803 && c13.length === 1570, `${c11.length} / ${c12.length} / ${c13.length}`);
   check("CSV chunk boundaries are the sentinels (chunk 11 first/last, chunk 12 first/last, chunk 13 first/last)", c11[0]?.key === "pedaldriver-jjl11-1" && c11[1706]?.key === "paddywagon-6402-4" && c12[0]?.key === "porsche935-jnf49-1" && c12[1802]?.key === "redbaron-6400-1" && c13[0]?.key === "streetshaker-jjk38-1" && c13[1569]?.key === "silhouette-6209-27", `${c11[0]?.key} / ${c11[1706]?.key} / ${c12[0]?.key} / ${c12[1802]?.key} / ${c13[0]?.key} / ${c13[1569]?.key}`);
@@ -183,17 +184,17 @@ console.log("source wiring");
   check("chunks 11–13 table new entries sum to 5,082 (1,707 + 1,805 + 1,570)", t11.new_entries + t12.new_entries + t13.new_entries === 5082, `${t11.new_entries + t12.new_entries + t13.new_entries}`);
   check("chunks 11–13 emitted new entries sum to 5,080 (table total minus the 2 QA rows)", ceNew.length === 5080, `${ceNew.length}`);
   check("gen-complete-edition.mjs derives already-represented from the base catalog, not catalog.ts", has(read(["scripts", "gen-complete-edition.mjs"]), "loadBaseNames") && has(read(["scripts", "gen-complete-edition.mjs"]), "cars.csv") && !/appNames = new Set\(CATALOG\.map/.test(read(["scripts", "gen-complete-edition.mjs"])));
-  check("catalog.ts header says 26844-entry literal", has(read(["server", "src", "catalog.ts"]), "26844-entry literal"));
-  check("build stamp is v96-2026-12-05-complete-edition-chunks-11-13", has(read(["client", "src", "build-stamp.ts"]), "v96-2026-12-05-complete-edition-chunks-11-13"));
+  check("catalog.ts header says 29706-entry literal", has(read(["server", "src", "catalog.ts"]), "29706-entry literal"));
+  check("build stamp is v97-2026-12-05-complete-edition-chunks-14-15", has(read(["client", "src", "build-stamp.ts"]), "v97-2026-12-05-complete-edition-chunks-14-15"));
 }
 
 // --- keys: pattern + distinctness + no collisions ---------------------------
 console.log("keys");
 {
-  const ceNew = ceData.slice(16192);
+  const ceNew = ceData.slice(16192, 21272);
   const c11 = ceData.slice(16192, 17899);
   const c12 = ceData.slice(17899, 19702);
-  const c13 = ceData.slice(19702);
+  const c13 = ceData.slice(19702, 21272);
   const keys = ceNew.map((r) => r.key);
   check("all 5,080 new import keys are distinct", new Set(keys).size === 5080, `got ${new Set(keys).size} distinct`);
   // Import key pattern (plan §7): strip(name)-sku-titlevariation, with
@@ -221,11 +222,13 @@ console.log("keys");
   const fb = (rs) => rs.filter((r) => /^x[a-z0-9]{8}$/.test(r.key.slice(strip(r.name).length + 1))).length;
   check("the -x<objectID[:8]> fallback counts are 3 / 12 / 11 per chunk", fb(c11) === 3 && fb(c12) === 12 && fb(c13) === 11, `${fb(c11)} / ${fb(c12)} / ${fb(c13)}`);
   const catalogKeys = CATALOG.map((c) => c.k);
-  check("all 26,844 catalog keys are distinct", new Set(catalogKeys).size === 26844, `got ${new Set(catalogKeys).size} distinct`);
+  check("all 29,706 catalog keys are distinct", new Set(catalogKeys).size === 29706, `got ${new Set(catalogKeys).size} distinct`);
   // The v95 key space = catalog keys that are not new import rows
-  // (5,572 pre-existing + 16,192 chunks 1–10 = 21,764).
+  // (5,572 pre-existing + 16,192 chunks 1–10 = 21,764). Chunks 14–15
+  // landed after this suite's ship, so their keys are excluded too.
   const newKeys = new Set(keys);
-  const v95Keys = new Set(catalogKeys.filter((k) => !newKeys.has(k)));
+  const laterKeys = new Set(ceData.slice(21272).map((r) => r.key));
+  const v95Keys = new Set(catalogKeys.filter((k) => !newKeys.has(k) && !laterKeys.has(k)));
   check("v95 key space is 21,764 keys", v95Keys.size === 21764, `got ${v95Keys.size}`);
   check("no new import key collides with the v95 key space", ceNew.every((r) => !v95Keys.has(r.key)));
   const oldChunksKeys = new Set(ceData.slice(0, 16192).map((r) => r.key));
@@ -240,10 +243,10 @@ console.log("no duplicates");
   // from each emitted row's details. The " · N variants" suffix and
   // origin/rarity segments are NOT part of the signature.
   const sig = (r) => [r.name, r.segs[0], r.segs[1], r.segs[2], r.segs[3]].join(" | ");
-  const ceNew = ceData.slice(16192);
+  const ceNew = ceData.slice(16192, 21272);
   const c11 = ceData.slice(16192, 17899);
   const c12 = ceData.slice(17899, 19702);
-  const c13 = ceData.slice(19702);
+  const c13 = ceData.slice(19702, 21272);
   const seen = new Map();
   const dupes = [];
   for (const r of ceNew) {
@@ -426,13 +429,13 @@ console.log("perf patch");
   };
   const oldOrder = [...CATALOG].sort(compareAz).map((c) => c.k);
   const newOrder = sortAz(CATALOG).map((c) => c.k);
-  check("decorated A–Z order equals the old compareAz order on all 26,844 cars", eq(oldOrder, newOrder), `${oldOrder.length} vs ${newOrder.length} keys`);
+  check("decorated A–Z order equals the old compareAz order on all 29,706 cars", eq(oldOrder, newOrder), `${oldOrder.length} vs ${newOrder.length} keys`);
   const cycleMs = time3(() => sortAz(CATALOG));
   console.log(`  empty-query A–Z sort (decorated, median of 3): ${cycleMs.toFixed(1)} ms`);
   check("empty-query A–Z sort is under the 150 ms search grade (VM)", cycleMs < 150, `${cycleMs.toFixed(1)} ms`);
   // (v96 perf patch) The full-catalog A–Z order is memoized: the app
   // builds the grouping + A–Z order once per catalog and the
-  // empty-query cycle reuses it instead of re-sorting 26,844 cars per
+  // empty-query cycle reuses it instead of re-sorting 29,706 cars per
   // keystroke. The memo must be present in the source, must produce
   // the same order as the fresh sort, and the memoized cycle (filter
   // pass + short-circuit) must be ~free. Measured before the patch
@@ -453,7 +456,7 @@ console.log("perf patch");
     return filtered.length === CATALOG.length ? fullAz : sortAz(filtered);
   });
   console.log(`  empty-query cycle, memoized (median of 3): ${memoCycleMs.toFixed(1)} ms`);
-  check("memoized A–Z order equals the old compareAz order on all 26,844 cars", eq(fullAz.map((c) => c.k), oldOrder), `${fullAz.length} vs ${oldOrder.length} keys`);
+  check("memoized A–Z order equals the old compareAz order on all 29,706 cars", eq(fullAz.map((c) => c.k), oldOrder), `${fullAz.length} vs ${oldOrder.length} keys`);
   check("memoized empty-query cycle is under 10 ms (VM)", memoCycleMs < 10, `${memoCycleMs.toFixed(1)} ms`);
 }
 
@@ -490,14 +493,14 @@ console.log("new keys are live");
   }
   const stateOf = (s, key) => s.carStates.find((r) => r.carKey === key);
   // The full seeded-book owned-state diff + backup round-trip lives in
-  // the chunk-1 suite and covers all 21,272 import rows. Here: one key
+  // the chunk-1 suite and covers all 24,134 import rows. Here: one key
   // per new chunk is a real, known key to the server — marking each
   // owned works and earns the normal +10 (proves the new keys are
   // live, not just text in catalog.ts).
   const db = openDb();
   const ctx = makeCtx(db);
   const s0 = await call(ctx, "getState", {});
-  check("fresh book: catalog total is 26,844", s0.stats.total === 26844, `got ${s0.stats.total}`);
+  check("fresh book: catalog total is 29,706", s0.stats.total === 29706, `got ${s0.stats.total}`);
   check("fresh book: nothing is owned or marked", s0.stats.owned === 0 && s0.carStates.length === 0, `owned ${s0.stats.owned}, ${s0.carStates.length} states`);
   await call(ctx, "setCarState", { carKey: "pedaldriver-jjl11-1", owned: true });
   await call(ctx, "setCarState", { carKey: "porsche935-jnf49-1", owned: true });
@@ -771,7 +774,7 @@ const SEED_HTML = `<!doctype html><html><head><title>seeding</title></head><body
           // Search-feel timing: type a query and measure wall time
           // until the filtered tile count settles (the steady-state
           // search+group+sort cycle the app pays per keystroke at
-          // 26,844 entries). Reported, not graded — the ship report
+          // 29,706 entries). Reported, not graded — the ship report
           // judges it against the <150 ms grade.
           const timedSearch = async (q) => {
             const t0 = Date.now();
@@ -800,7 +803,7 @@ const SEED_HTML = `<!doctype html><html><head><title>seeding</title></head><body
           await sleep(1000);
           check("list layout shows tile details lines", (await evalJs(`document.querySelectorAll('.tile-details').length`)) > 0);
 
-          // Search feel at 26,844 (headless Chromium in this VM — a
+          // Search feel at 29,706 (headless Chromium in this VM — a
           // phone WebView is typically 3–5x slower at this string work).
           const feelQueries = ["mustang", "porsche", "1968 original sixteen"];
           const feelTimes = [];

@@ -1,5 +1,8 @@
 // Regression test for the Settings "Import from Complete Edition"
-// importer (next ship — v90, with chunks 2–4).
+// importer (shipped v90, with chunks 2–4; at v97 the import is
+// complete — every index casting is in the catalog, so this suite
+// asserts the 0-New end state and exercises importCastings with
+// synthetic new castings instead of index picks).
 //
 // A Settings panel that searches the bundled Complete Edition index
 // (29,039 collapsed releases from the Showcase catalog) and imports the
@@ -80,7 +83,7 @@ function parseCsv(text) {
   return rows.filter((r) => r.some((c) => c.trim() !== ""));
 }
 
-const STAMP = "v96-2026-12-05-complete-edition-chunks-11-13";
+const STAMP = "v97-2026-12-05-complete-edition-chunks-14-15";
 const squash = (s) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 // Index rows are positional arrays:
@@ -107,10 +110,14 @@ function ceTagsFor(row) {
 const toImportCar = (row) => ({ name: row[0], tags: ceTagsFor(row), details: ceDetailsFor(row) });
 
 // Deterministic picks, computed from the index + catalog (not hardcoded
-// names, so the test survives the data): NEW1 = first index row whose
-// casting name is NOT in the built-in catalog; NEW2 = a second distinct
-// new name; CAT1 = the first "16 Angels" index row (a catalog casting);
-// TWIN = two index rows sharing a new casting name (same-name variants
+// names, so the test survives the data). At v97 the import is COMPLETE:
+// every index casting name is already in the built-in catalog, so
+// newNames is empty — the importer has run out of job, and this suite
+// asserts that end state. CAT1 = the first "16 Angels" index row (a
+// catalog casting). The importCastings action tests below use synthetic
+// new castings (index-row shape, names that exist nowhere in the
+// catalog or the index) so the import path is still exercised; TWIN =
+// two synthetic rows sharing one new casting name (same-name variants
 // in one import call must add one and skip the other).
 const catalogNames = new Set(CATALOG.map((c) => squash(c.n)));
 const byName = new Map();
@@ -120,12 +127,14 @@ for (const row of indexRows) {
   byName.get(sq).push(row);
 }
 const newNames = [...byName.keys()].filter((sq) => !catalogNames.has(sq));
-const NEW1 = byName.get(newNames[0])[0];
-const NEW2 = byName.get(newNames[1])[0];
-const NEW3 = byName.get(newNames[2])[0];
 const CAT1 = indexRows.find((r) => r[0] === "16 Angels");
-const TWIN_NAME = newNames.find((sq) => byName.get(sq).length > 1);
-const TWIN = TWIN_NAME ? byName.get(TWIN_NAME).slice(0, 2) : null;
+const SYNTH1 = ["Zz Test Casting", "HW Test Series", "2024", "Red", "5SP", "Malaysia", "", 1, "H"];
+const SYNTH2 = ["Zz Test Casting Two", "HW Test Series", "2025", "Blue", "5SP", "Malaysia", "", 1, "H"];
+const SYNTH3 = ["Zz Test Casting Three", "HW Test Series", "2023", "Green", "5SP", "Malaysia", "", 1, "H"];
+const TWIN = [
+  ["Zz Twin Casting", "HW Test Series", "2024", "Red", "5SP", "Malaysia", "", 1, "H"],
+  ["Zz Twin Casting", "HW Test Series", "2025", "Blue", "5SP", "Malaysia", "", 1, "H"],
+];
 
 // --- source wiring ----------------------------------------------------------
 console.log("source wiring");
@@ -163,7 +172,7 @@ console.log("source wiring");
   const ceData = ceRows.slice(1).map((r) => Object.fromEntries(ceHeader.map((h, i) => [h, r[i] ?? ""])));
   const indexByNameDetails = new Map(indexRows.map((r) => [`${r[0]}|${ceDetailsFor(r)}`, r]));
   const missing = ceData.filter((r) => !indexByNameDetails.has(`${r.name}|${r.details}`));
-  check("every chunk-1 row matches an index row (same name + details)", missing.length === 0, JSON.stringify(missing.slice(0, 2)));
+  check("every import row matches an index row (same name + details)", missing.length === 0, JSON.stringify(missing.slice(0, 2)));
   check("CeImportPanel.tsx exists", existsSync(at("client", "src", "CeImportPanel.tsx")));
   check("completeEditionIndex.ts exists", existsSync(at("client", "src", "completeEditionIndex.ts")));
   const app = read(["client", "src", "App.tsx"]);
@@ -178,11 +187,11 @@ console.log("source wiring");
   const stamp = read(["client", "src", "build-stamp.ts"]);
   check(`stamp is ${STAMP} (bumped for the Browse-mode ship)`, has(stamp, `"${STAMP}"`));
   check("shell stays 7 (no native change)", /SHELL_VERSION = 7/.test(stamp));
-  check("picks: NEW1 is a casting not in the catalog", NEW1 !== undefined && !catalogNames.has(squash(NEW1[0])), NEW1?.[0]);
-  check("picks: NEW2 is a different new casting", NEW2 !== undefined && squash(NEW2[0]) !== squash(NEW1[0]), NEW2?.[0]);
+  check("picks: no New castings remain (import complete — 0 new names)", newNames.length === 0, `got ${newNames.length} new names`);
   check("picks: CAT1 is a 16 Angels row (catalog casting)", CAT1 !== undefined, "no 16 Angels row in the index");
-  check("picks: a new casting with 2+ variants exists for the twin test", TWIN !== null && TWIN.length === 2, TWIN_NAME ?? "none found");
-  console.log(`  info picks: NEW1=${JSON.stringify(NEW1?.[0])} NEW2=${JSON.stringify(NEW2?.[0])} TWIN=${JSON.stringify(TWIN_NAME)}`);
+  check("picks: synthetic test castings are new (not in the catalog)", [SYNTH1, SYNTH2, SYNTH3].every((r) => !catalogNames.has(squash(r[0]))));
+  check("picks: twin rows share one new casting name", TWIN.length === 2 && squash(TWIN[0][0]) === squash(TWIN[1][0]) && !catalogNames.has(squash(TWIN[0][0])));
+  console.log(`  info picks: newNames=${newNames.length} CAT1=${JSON.stringify(CAT1?.[0])} SYNTH1=${JSON.stringify(SYNTH1[0])}`);
 }
 
 // --- live actions: importCastings against a seeded book ---------------------
@@ -228,19 +237,20 @@ console.log("live actions (importCastings)");
   check("seeded book: no custom cars yet", before.customCars.length === 0, `got ${before.customCars.length}`);
 
   const customByKey = (s) => new Map(s.customCars.map((c) => [c.carKey, c]));
-  // 1. A genuinely new casting imports as a custom entry.
-  const r1 = await call(ctx, "importCastings", { cars: [toImportCar(NEW1)], overwriteHandAdded: false, overwriteCatalog: false });
+  // 1. A genuinely new casting imports as a custom entry (synthetic —
+  // no index name is new any more at v97).
+  const r1 = await call(ctx, "importCastings", { cars: [toImportCar(SYNTH1)], overwriteHandAdded: false, overwriteCatalog: false });
   check("new casting imports: added 1, updated 0, skipped 0", r1.added === 1 && r1.updated === 0 && r1.skipped === 0, JSON.stringify(r1));
   const s1 = await call(ctx, "getState", {});
-  const key1 = `ahw-${squash(NEW1[0])}`;
+  const key1 = `ahw-${squash(SYNTH1[0])}`;
   check("new casting lands as a custom car under the ahw- key", customByKey(s1).has(key1), JSON.stringify([...customByKey(s1).keys()]));
-  check("imported car's details match the index mapping", customByKey(s1).get(key1)?.details === ceDetailsFor(NEW1), JSON.stringify(customByKey(s1).get(key1)?.details));
-  check("imported car's tags match the index mapping", customByKey(s1).get(key1)?.tags === ceTagsFor(NEW1), JSON.stringify(customByKey(s1).get(key1)?.tags));
+  check("imported car's details match the index mapping", customByKey(s1).get(key1)?.details === ceDetailsFor(SYNTH1), JSON.stringify(customByKey(s1).get(key1)?.details));
+  check("imported car's tags match the index mapping", customByKey(s1).get(key1)?.tags === ceTagsFor(SYNTH1), JSON.stringify(customByKey(s1).get(key1)?.tags));
   check("imported car is NOT owned", !s1.carStates.some((r) => r.carKey === key1 && r.owned));
   check("import earns NO points (still 20 / 20)", s1.points.lifetime === 20 && s1.points.balance === 20, JSON.stringify(s1.points));
   check("owned count is still 2 after the import", s1.stats.owned === 2, `got ${s1.stats.owned}`);
   // 2. Re-importing the same casting does not duplicate it.
-  const r2 = await call(ctx, "importCastings", { cars: [toImportCar(NEW1)], overwriteHandAdded: false, overwriteCatalog: false });
+  const r2 = await call(ctx, "importCastings", { cars: [toImportCar(SYNTH1)], overwriteHandAdded: false, overwriteCatalog: false });
   check("re-import: added 0, updated 1, skipped 0", r2.added === 0 && r2.updated === 1 && r2.skipped === 0, JSON.stringify(r2));
   const s2 = await call(ctx, "getState", {});
   check("re-import leaves exactly one custom car for the name", s2.customCars.filter((c) => c.carKey === key1).length === 1, `got ${s2.customCars.filter((c) => c.carKey === key1).length}`);
@@ -254,10 +264,10 @@ console.log("live actions (importCastings)");
   const r4 = await call(ctx, "importCastings", { cars: TWIN.map(toImportCar), overwriteHandAdded: false, overwriteCatalog: false });
   check("same-name twins in one call: added 1, skipped 1", r4.added === 1 && r4.skipped === 1, JSON.stringify(r4));
   // 5. A batch of two different new castings adds both.
-  const r5 = await call(ctx, "importCastings", { cars: [toImportCar(NEW2), toImportCar(NEW3)], overwriteHandAdded: false, overwriteCatalog: false });
+  const r5 = await call(ctx, "importCastings", { cars: [toImportCar(SYNTH2), toImportCar(SYNTH3)], overwriteHandAdded: false, overwriteCatalog: false });
   check("batch of two new castings: added 2", r5.added === 2 && r5.updated === 0 && r5.skipped === 0, JSON.stringify(r5));
   const s5 = await call(ctx, "getState", {});
-  check("final custom-car count is 4 (NEW1 + TWIN + NEW2 + NEW3)", s5.customCars.length === 4, `got ${s5.customCars.length}: ${JSON.stringify(s5.customCars.map((c) => c.carKey))}`);
+  check("final custom-car count is 4 (SYNTH1 + TWIN + SYNTH2 + SYNTH3)", s5.customCars.length === 4, `got ${s5.customCars.length}: ${JSON.stringify(s5.customCars.map((c) => c.carKey))}`);
   check("final owned/points still untouched (2 owned, 20 / 20)", s5.stats.owned === 2 && s5.points.lifetime === 20 && s5.points.balance === 20, JSON.stringify(s5.stats) + " " + JSON.stringify(s5.points));
 }
 
@@ -277,9 +287,9 @@ console.log("build outputs");
     if (indexChunks.length === 1 && mainChunks.length === 1) {
       const mainJs = readFileSync(join(assetsDir, mainChunks[0]), "utf8");
       const chunkJs = readFileSync(join(assetsDir, indexChunks[0]), "utf8");
-      // A row text that exists only in the index (a new casting's full
+      // A row text that exists only in the index (an index row's full
       // JSON row) must be in the chunk and NOT in the main bundle.
-      const marker = JSON.stringify(NEW1);
+      const marker = JSON.stringify(indexRows[0]);
       check("index chunk contains the index data", chunkJs.includes(marker), `marker ${marker}`);
       check("main bundle does NOT contain the index data", !mainJs.includes(marker), "index data leaked into main");
       check("main bundle references the index chunk (dynamic import)", mainJs.includes(indexChunks[0]));
@@ -521,41 +531,55 @@ const SEED_HTML = `<!doctype html><html><head><title>seeding</title></head><body
             await poll(() => rowWithStatus("16 Angels", "Already in catalog")),
             "no catalog row found",
           );
-          // Search by series: the same casting is findable by series.
-          check("search box accepts a series query", (await setSearch("Search the Complete Edition list", NEW1[1])) === true);
+          // The import is complete at v97: no row anywhere is "New".
+          // A broad search ("20" matches thousands) shows only catalog
+          // rows, their checkboxes are disabled, and the import button
+          // sits at (0) and disabled — nothing left to import.
+          check("search box accepts a broad query", (await setSearch("Search the Complete Edition list", "20")) === true);
+          await sleep(1200);
           check(
-            `search by series finds ${NEW1[0]} ("${NEW1[1]}")`,
-            await poll(() => rowWithStatus(NEW1[0], "New — not in the book yet")),
-            "series search found nothing",
-          );
-          // Import NEW1: select its row, import, watch the counts and the status flip.
-          await setSearch("Search the Complete Edition list", NEW1[0]);
-          const selected = await poll(async () =>
-            evalJs(`(() => { const l = [...document.querySelectorAll('li label')].find((x) => (x.textContent || '').includes(${JSON.stringify(NEW1[0])}) && (x.textContent || '').includes('New — not in the book yet')); if (!l) return false; const cb = l.querySelector('input[type="checkbox"]'); if (!cb || cb.disabled) return false; cb.click(); return cb.checked; })()`),
-          );
-          check(`selecting the ${NEW1[0]} row works`, selected === true);
-          const importClicked = await evalJs(`(() => { const b = [...document.querySelectorAll('button')].find((x) => (x.textContent || '').includes('Import selected (1)')); if (!b || b.disabled) return false; b.click(); return true; })()`).catch(() => false);
-          check("import button imports the 1 selected casting", importClicked === true);
-          check(
-            "import reports 'Added 1 new'",
-            await poll(async () => evalJs(`[...document.querySelectorAll('p')].some((p) => (p.textContent || '').includes('Added 1 new'))`)),
-            "import result line missing",
+            'broad search "20" shows no "New — not in the book yet" row',
+            (await evalJs(`[...document.querySelectorAll('li label')].every((l) => !(l.textContent || '').includes('New — not in the book yet'))`)) === true,
+            "a New row appeared",
           );
           check(
-            "imported row flips to 'Already imported'",
-            await poll(() => rowWithStatus(NEW1[0], "Already imported")),
-            "status never flipped",
+            'broad search "20" shows "Already in catalog" rows',
+            (await evalJs(`[...document.querySelectorAll('li label')].some((l) => (l.textContent || '').includes('Already in catalog'))`)) === true,
+            "no catalog rows shown",
           );
-          // Re-search: the casting stays "Already imported" (no duplicate).
-          await setSearch("Search the Complete Edition list", NEW1[0]);
           check(
-            "re-search still shows 'Already imported' (no duplicate)",
-            await poll(() => rowWithStatus(NEW1[0], "Already imported")),
-            "status regressed",
+            "catalog rows' checkboxes are disabled (nothing selectable)",
+            (await evalJs(`[...document.querySelectorAll('li label input[type="checkbox"]')].every((cb) => cb.disabled)`)) === true,
+            "a checkbox is enabled",
           );
-          // The imported casting is NOT owned: it appears in All Cars as
-          // an unowned custom entry (no OWN mark, no points awarded —
-          // the live-action section already proved the points side).
+          check(
+            "import button reads 'Import selected (0)' and is disabled",
+            (await evalJs(`(() => { const b = [...document.querySelectorAll('button')].find((x) => (x.textContent || '').includes('Import selected')); return b ? (b.textContent || '').includes('(0)') && b.disabled : false; })()`)) === true,
+            "import button is enabled or non-zero",
+          );
+          // New-only mode: the note reads "0 new", the list line reads
+          // "0 new releases", and a search finds 0 new matches.
+          const newOnlyOn = await evalJs(`(() => { const b = [...document.querySelectorAll('button')].find((x) => (x.textContent || '').includes('New only')); if (!b) return false; b.click(); return true; })()`).catch(() => false);
+          check("New only toggle switches on", newOnlyOn === true);
+          await sleep(800);
+          check(
+            "New only note reads '0 new — not in the book yet'",
+            (await evalJs(`[...document.querySelectorAll('span')].some((s) => (s.textContent || '').includes('0 new — not in the book yet'))`)) === true,
+            "note missing or non-zero",
+          );
+          await setSearch("Search the Complete Edition list", "");
+          await sleep(800);
+          check(
+            "New only list line reads '0 new releases in the list'",
+            (await evalJs(`[...document.querySelectorAll('p')].some((p) => (p.textContent || '').includes('0 new releases in the list'))`)) === true,
+            "list line missing or non-zero",
+          );
+          check("search box accepts input with New only on", (await setSearch("Search the Complete Edition list", "16 Angels")) === true);
+          check(
+            "New only search finds 0 new matches",
+            await poll(async () => evalJs(`[...document.querySelectorAll('p')].some((p) => /0 new matches/.test(p.textContent || ''))`)),
+            "match count is not 0 new matches",
+          );
           check(
             "importer layout is viewport-wide at 390px (no horizontal overflow)",
             (await evalJs(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`)) === true,

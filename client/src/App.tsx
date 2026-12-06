@@ -377,6 +377,44 @@ function sortAzWith(cars: DisplayCar[], groupInfo: Map<string, { base: string; s
   return decorated.map((d) => d[2]);
 }
 
+/* Non-A–Z full-list sorts (v97 perf patch): the "series" / "new" /
+   "old" / "own" / "miss" sorts used to recompute seriesRank / carYear /
+   the owned flag on every comparison — O(n log n) tag scans on a
+   29,706-car catalog. Measured before the patch (exact app cycle, Bun):
+   series ~170 ms VM (~510–850 ms phone est.), new/old ~125 ms VM,
+   own/miss ~41 ms VM — all over the 150 ms search grade on the empty
+   query, because the A–Z memo (fullCatalogAz) never covered them.
+   Same decorate-sort-undecorate pattern as sortAzWith (v95): each
+   car's rank / year / owned flag is computed once per cycle, the sort
+   compares precomputed tuples, and the order is identical to the old
+   comparators (verified over the full 29,706 catalog; the tiebreak is
+   compareCars, whose digit-first rule is just code-unit order on sort
+   keys that start with [a-z0-9]). No grouping, count, or catalog
+   semantics change — only how fast the sort runs. */
+function sortBySeries(cars: DisplayCar[]): DisplayCar[] {
+  const decorated: [number, number, string, DisplayCar][] = cars.map((car) => {
+    const [rank, year] = seriesRank(car);
+    return [rank, year, sortKeyCached(car.n), car];
+  });
+  decorated.sort((a, b) => a[0] - b[0] || a[1] - b[1] || (a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0));
+  return decorated.map((d) => d[3]);
+}
+function sortByYear(cars: DisplayCar[], newestFirst: boolean): DisplayCar[] {
+  const fallback = newestFirst ? 0 : 9999;
+  const decorated: [number, string, DisplayCar][] = cars.map((car) => [carYear(car.t) ?? fallback, sortKeyCached(car.n), car]);
+  decorated.sort((a, b) => (newestFirst ? b[0] - a[0] : a[0] - b[0]) || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
+  return decorated.map((d) => d[2]);
+}
+function sortByOwned(cars: DisplayCar[], stateMap: Map<string, CarState>, ownedFirst: boolean): DisplayCar[] {
+  const decorated: [number, string, DisplayCar][] = cars.map((car) => [
+    Number(stateMap.get(car.k)?.owned ?? false),
+    sortKeyCached(car.n),
+    car,
+  ]);
+  decorated.sort((a, b) => (ownedFirst ? b[0] - a[0] : a[0] - b[0]) || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
+  return decorated.map((d) => d[2]);
+}
+
 /* Variant navigation in the car detail sheet (v91): the members of
    the open car's variant group, in the same order the expanded group
    list shows them — the A–Z order (`compareCars`) the group files
@@ -3072,7 +3110,7 @@ function CarsView(props: {
 }) {
   const [query, setQuery] = useState("");
   // v85: the search filters on a deferred value, so typing stays instant
-  // while the (up to 26,844-car) filter + variant grouping + sort run a
+  // while the (up to 29,706-car) filter + variant grouping + sort run a
   // beat behind the keystroke — same pattern Music search already uses.
   const deferredQuery = useDeferredValue(query);
   const filter = props.filter;
@@ -3327,7 +3365,7 @@ function CarsView(props: {
   const sortAz = (cars: DisplayCar[]): DisplayCar[] => sortAzWith(cars, groupInfo);
   // (v96 perf patch: the full-catalog A–Z order is memoized once per
   // catalog (`fullCatalogAz`), and the empty-query cycle reuses it
-  // instead of re-sorting 26,844 cars per keystroke. `filtered` is a
+  // instead of re-sorting 29,706 cars per keystroke. `filtered` is a
   // subset of `props.all`, so equal length means the same set, and the
   // A–Z order of the full set is the A–Z order of the full set. A
   // typed query still sorts its own hits, which is small. The memo
@@ -3341,17 +3379,11 @@ function CarsView(props: {
 
   const ordered = useMemo(() => {
     if (sort === "az" && filtered.length === props.all.length) return fullCatalogAz;
-    if (sort === "series") {
-      return [...filtered].sort((a, b) => {
-        const [ra, ya] = seriesRank(a);
-        const [rb, yb] = seriesRank(b);
-        return ra - rb || ya - yb || compareCars(a, b);
-      });
-    }
-    if (sort === "new") return [...filtered].sort((a, b) => (carYear(b.t) ?? 0) - (carYear(a.t) ?? 0) || compareCars(a, b));
-    if (sort === "old") return [...filtered].sort((a, b) => (carYear(a.t) ?? 9999) - (carYear(b.t) ?? 9999) || compareCars(a, b));
-    if (sort === "own") return [...filtered].sort((a, b) => Number(props.stateMap.get(b.k)?.owned ?? false) - Number(props.stateMap.get(a.k)?.owned ?? false) || compareCars(a, b));
-    if (sort === "miss") return [...filtered].sort((a, b) => Number(props.stateMap.get(a.k)?.owned ?? false) - Number(props.stateMap.get(b.k)?.owned ?? false) || compareCars(a, b));
+    if (sort === "series") return sortBySeries(filtered);
+    if (sort === "new") return sortByYear(filtered, true);
+    if (sort === "old") return sortByYear(filtered, false);
+    if (sort === "own") return sortByOwned(filtered, props.stateMap, true);
+    if (sort === "miss") return sortByOwned(filtered, props.stateMap, false);
     return sortAz(filtered);
     // sortAz reads groupInfo, which is a memo over `filtered`.
     // eslint-disable-next-line react-hooks/exhaustive-deps

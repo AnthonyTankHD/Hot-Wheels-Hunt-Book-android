@@ -1,15 +1,16 @@
 // Regression test for Complete Edition chunk 1 (pilot), v89 — now run
-// against the cumulative v96 catalog (chunks 1–13). Chunk 1 of the
+// against the cumulative v97 catalog (chunks 1–15). Chunk 1 of the
 // Complete Edition import (rabernethy/HotWheelsCompleteList — the
 // Showcase catalog) lands 1,731 new catalog entries in the Android
 // app: 207 castings, 2,443 raw rows = 2,036 collapsed + 407 collapsed-away
 // (+ 0 QA excluded), 305 already represented by entries the app already
-// had. Final catalog after chunks 1–13 is 26,844 entries
-// (5,572 + 21,272). Chunk-1-specific checks below are scoped to the
+// had. Final catalog after chunks 1–15 is 29,706 entries
+// (5,572 + 24,134). Chunk-1-specific checks below are scoped to the
 // first 1,731 rows of customize/complete-edition.csv (the CSV is
 // ordered by chunk: chunk 1, then 2, then 3, then 4, then 5, then 6,
-// then 7, then 8, then 9, then 10); the cumulative checks (catalog total, key distinctness,
-// owned-state diff) cover all 21,272 import rows. Chunks 2–4 have their own suite:
+// then 7, then 8, then 9, then 10, then 11, then 12, then 13, then 14,
+// then 15); the cumulative checks (catalog total, key distinctness,
+// owned-state diff) cover all 24,134 import rows. Chunks 2–4 have their own suite:
 // scripts/test-complete-edition-chunks-2-4.mjs. Chunks 5–7 have theirs:
 // scripts/test-complete-edition-chunks-5-7.mjs. Chunks 8–10 have theirs:
 // scripts/test-complete-edition-chunks-8-10.mjs.
@@ -29,7 +30,7 @@
 //      key matches the import key pattern.
 //   5. No duplicates: no two chunk-1 entries share a display signature
 //      (name + year + series + color + wheels).
-//   + Perf (plan §8 method): a Bun probe against the NEW 26,844-entry
+//   + Perf (plan §8 method): a Bun probe against the NEW 29,706-entry
 //     catalog measuring haystack build, search scan, castingBase
 //     grouping, full sort, and known-Map build; the steady-state
 //     search+group+sort cycle must stay under the 150 ms search grade.
@@ -103,7 +104,7 @@ function parseCsv(text) {
   return rows.filter((r) => r.some((c) => c.trim() !== ""));
 }
 
-const STAMP = "v96-2026-12-05-complete-edition-chunks-11-13";
+const STAMP = "v97-2026-12-05-complete-edition-chunks-14-15";
 const strip = (s) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 // Chunk-1 import rows, keyed by key, with details split into segments.
@@ -123,9 +124,9 @@ const ceByKey = new Map(ceData.map((r) => [r.key, r]));
 // --- source wiring ----------------------------------------------------------
 console.log("source wiring");
 {
-  check("catalog has 26,844 entries (5,572 + 21,272)", CATALOG.length === 26844, `got ${CATALOG.length}`);
-  check("catalog.ts header says 26844-entry literal", has(read(["server", "src", "catalog.ts"]), "26844-entry literal"));
-  check("complete-edition.csv has 21,272 data rows (chunks 1–13)", ceData.length === 21272, `got ${ceData.length}`);
+  check("catalog has 29,706 entries (5,572 + 24,134)", CATALOG.length === 29706, `got ${CATALOG.length}`);
+  check("catalog.ts header says 29706-entry literal", has(read(["server", "src", "catalog.ts"]), "29706-entry literal"));
+  check("complete-edition.csv has 24,134 data rows (chunks 1–15)", ceData.length === 24134, `got ${ceData.length}`);
   // CSV is ordered by chunk (generator emits in chunk order, and the
   // chunk-1 file was restored byte-identical from the v89 ship before
   // the chunks 2–4 rows were appended; chunks 5–7 were appended by the
@@ -139,19 +140,21 @@ console.log("source wiring");
   check("every import row's details start with a 4-digit year", ceData.every((r) => /^\d{4}$/.test(r.segs[0] ?? "")), `${ceData.filter((r) => !/^\d{4}$/.test(r.segs[0] ?? "")).length} rows fail`);
   check("every chunk-1 row's details have >= 4 segments (year/series/color/wheels)", ceData.slice(0, 1731).every((r) => r.segs.length >= 4), `${ceData.slice(0, 1731).filter((r) => r.segs.length < 4).length} rows fail`);
   // Chunks 2–10 add eight sparse rows whose source lacks a field (no
-  // wheels + no origin, or no series + no origin), and chunks 11–13
-  // add eight more (three in chunk 11, four in chunk 12, one in
-  // chunk 13), so the cumulative floor is 3 segments — and they are
-  // exactly these sixteen known rows (two from chunks 2–4, five from
-  // chunks 5–7, one from chunks 8–10, eight from chunks 11–13).
+  // wheels + no origin, or no series + no origin), chunks 11–13 add
+  // eight more (three in chunk 11, four in chunk 12, one in chunk 13),
+  // and chunks 14–15 add thirteen more (nine in chunk 14, four in
+  // chunk 15), so the cumulative floor is 3 segments — and they are
+  // exactly these twenty-nine known rows (two from chunks 2–4, five from
+  // chunks 5–7, one from chunks 8–10, eight from chunks 11–13, thirteen
+  // from chunks 14–15).
   check("every import row's details have >= 3 segments", ceData.every((r) => r.segs.length >= 3), `${ceData.filter((r) => r.segs.length < 3).length} rows fail`);
-  check("the only <4-segment rows are the sixteen known sparse ones", (() => { const short = ceData.filter((r) => r.segs.length < 4).map((r) => r.key).sort(); return JSON.stringify(short) === JSON.stringify(["69dodgechargerdaytona-jjm52-1", "87buickregalgnx-hdg67-1", "batwing-hrw17-1", "blimp-54417-1", "chevymontecarlostocker100-27381-4", "deoraiii-hkk81-1", "invisiblejet-v8014-1", "pontiacgrandprixstocker100-17629-1", "pontiacgrandprixstocker100-26506-6", "porsche911-21539-1", "propperchopper-15260-1", "rangeroverclassic-hxn09-2", "rodgerdodger-l2117-1", "scoolbus-6468-5", "spiderman-w2387-3", "thesaturnlightship-ba005-1"]); })(), JSON.stringify(ceData.filter((r) => r.segs.length < 4).map((r) => r.key)));
+  check("the only <4-segment rows are the twenty-nine known sparse ones", (() => { const short = ceData.filter((r) => r.segs.length < 4).map((r) => r.key).sort(); return JSON.stringify(short) === JSON.stringify(["09auditts-r8480-2", "69dodgechargerdaytona-jjm52-1", "87buickregalgnx-hdg67-1", "batwing-hrw17-1", "bigheadlights1taurusstocker100-big headlights-1", "bigheadlights2taurusstocker100-big headlights-2", "blimp-54417-1", "casacristo50003pack-m5928-2", "chevymontecarlostocker100-27381-4", "deoraiii-hkk81-1", "invisiblejet-v8014-1", "pontiacgrandprixstocker100-17629-1", "pontiacgrandprixstocker100-26506-6", "porsche911-21539-1", "propperchopper-15260-1", "rangeroverclassic-hxn09-2", "rodgerdodger-l2117-1", "scoolbus-6468-5", "smallheadlights1taurusstocker100-small headlights-1", "smallheadlights2taurusstocker100-small headlights-2", "spiderman-w2387-3", "supervan-x8322-1", "taurusstocker100-27842-1", "tbucket-w4648-6", "thesaturnlightship-ba005-1", "tiefighter-drx09-1", "twinmill-6258-8", "twinmill-frn35-1", "zotic-x1111-2"]); })(), JSON.stringify(ceData.filter((r) => r.segs.length < 4).map((r) => r.key)));
   check("every import row is present in the generated catalog", ceData.every((r) => CATALOG.some((c) => c.k === r.key && c.n === r.name && (c.x ?? "") === r.details)), "a row's name/details differ from catalog.ts");
   check("no import row is a QA test row", !ceData.some((r) => r.name.startsWith("QA_Playground")));
   const carsRows = parseCsv(read(["customize", "cars.csv"])).length - 1;
   const disneyRows = parseCsv(read(["customize", "my-cars.csv"])).length - 1;
   check("pre-existing catalog is 5,572 entries (cars.csv + my-cars.csv)", carsRows + disneyRows === 5572, `got ${carsRows} + ${disneyRows}`);
-  check("catalog = pre-existing 5,572 + chunks 1–13 21,272", CATALOG.length === carsRows + disneyRows + ceData.length);
+  check("catalog = pre-existing 5,572 + chunks 1–15 24,134", CATALOG.length === carsRows + disneyRows + ceData.length);
   check("generator script exists", existsSync(at("scripts", "gen-complete-edition.mjs")));
   check("source CSV exists (36,819 rows + header)", parseCsv(read(["customize", "complete-edition-source.csv"])).length - 1 === 36819, `got ${parseCsv(read(["customize", "complete-edition-source.csv"])).length - 1}`);
   check("extras JSON exists and parses", (() => { try { return typeof JSON.parse(read(["customize", "complete-edition-extras.json"])) === "object"; } catch { return false; } })());
@@ -167,9 +170,9 @@ console.log("source wiring");
   const stamp = read(["client", "src", "build-stamp.ts"]);
   check(`stamp is ${STAMP}`, has(stamp, `"${STAMP}"`));
   check("shell stays 7 (no native change)", /SHELL_VERSION = 7/.test(stamp));
-  check("package.json description says 26,844-car catalog", has(read(["package.json"]), "26,844-car catalog"));
-  check("addCustomCar description says 26,844-car catalog", has(read(["server", "src", "actions.ts"]), "26,844-car catalog"));
-  check("App.tsx search comment says up to 26,844-car", has(read(["client", "src", "App.tsx"]), "26,844-car"));
+  check("package.json description says 29,706-car catalog", has(read(["package.json"]), "29,706-car catalog"));
+  check("addCustomCar description says 29,706-car catalog", has(read(["server", "src", "actions.ts"]), "29,706-car catalog"));
+  check("App.tsx search comment says up to 29,706-car", has(read(["client", "src", "App.tsx"]), "29,706-car"));
 }
 
 // --- keys: pattern + distinctness + no collisions ---------------------------
@@ -177,7 +180,7 @@ console.log("keys");
 {
   // Chunk-1 rows are the first 1,731 of the cumulative CSV (see above).
   // Chunk-1-specific counts are scoped to them; the pattern and
-  // collision checks run over all 21,272 import rows.
+  // collision checks run over all 24,134 import rows.
   const ceChunk1 = ceData.slice(0, 1731);
   const keys = ceChunk1.map((r) => r.key);
   check("all 1,731 chunk-1 import keys are distinct", new Set(keys).size === 1731, `got ${new Set(keys).size} distinct`);
@@ -185,8 +188,10 @@ console.log("keys");
   // "-year" tiebreaker, or strip(name)-sku, or the -x<objectID[:8]>
   // fallback for rows with no sku. The sku is the source sku field
   // lowercased — and the source sku itself can carry punctuation
-  // ("89388 & 47084", "65867-83", "CHK68_X6999", and now "GHD50, DTY11"
-  // on the chunk-11 Nerve Hammer), so the sku part of the pattern
+  // ("89388 & 47084", "65867-83", "CHK68_X6999", "GHD50, DTY11" on the
+  // chunk-11 Nerve Hammer, and now "P6282 P7790" / "N3824 N1589" plus
+  // the space-carrying "Big headlights" / "Small headlights" skus on
+  // the chunk-14 Taurus Stocker variants), so the sku part of the pattern
   // allows the source's own spaces, "&", commas, hyphens, and
   // underscores.
   const keyRe = /^(?:x[a-z0-9]{8}|[a-z0-9][a-z0-9 &,\-_]*)(-\d+)?(-\d{4})?$/;
@@ -197,12 +202,12 @@ console.log("keys");
   });
   check("every import key matches the import key pattern", badPattern.length === 0, JSON.stringify(badPattern.slice(0, 3)));
   const punctuated = ceData.filter((r) => /[ &,]/.test(r.key.slice(strip(r.name).length + 1)));
-  check("only 3 keys carry source-sku spaces/&/, (skus '89388 & 47084', '29633 29506', 'GHD50, DTY11')", punctuated.length === 3 && punctuated.some((r) => r.key === "8938847084157chevy-89388 & 47084-1") && punctuated.some((r) => r.key === "29633295061deora-29633 29506-1") && punctuated.some((r) => r.key === "ghd50dty111nervehammer-ghd50, dty11-1"), JSON.stringify(punctuated.map((r) => r.key)));
+  check("only 9 keys carry source-sku spaces/&/, (skus '89388 & 47084', '29633 29506', 'GHD50, DTY11', 'P6282 P7790', 'N3824 N1589', 'Big headlights', 'Small headlights')", punctuated.length === 9 && punctuated.some((r) => r.key === "8938847084157chevy-89388 & 47084-1") && punctuated.some((r) => r.key === "29633295061deora-29633 29506-1") && punctuated.some((r) => r.key === "ghd50dty111nervehammer-ghd50, dty11-1") && punctuated.some((r) => r.key === "p6282p77901subaruimpreza-p6282 p7790-1") && punctuated.some((r) => r.key === "n3824n15891volkswagennewbeetlecup-n3824 n1589-1") && punctuated.some((r) => r.key === "bigheadlights1taurusstocker100-big headlights-1") && punctuated.some((r) => r.key === "bigheadlights2taurusstocker100-big headlights-2") && punctuated.some((r) => r.key === "smallheadlights1taurusstocker100-small headlights-1") && punctuated.some((r) => r.key === "smallheadlights2taurusstocker100-small headlights-2"), JSON.stringify(punctuated.map((r) => r.key)));
   if (punctuated.length > 0) console.log(`  info sku-punctuation keys: ${punctuated.map((r) => r.key).join(" | ")}`);
   const fallback = ceChunk1.filter((r) => /^x[a-z0-9]{8}$/.test(r.key.slice(strip(r.name).length + 1)));
   check("the -x<objectID[:8]> fallback is exercised in chunk 1 (18 keys)", fallback.length === 18, `${fallback.length} fallback keys`);
   const catalogKeys = CATALOG.map((c) => c.k);
-  check("all 26,844 catalog keys are distinct", new Set(catalogKeys).size === 26844, `got ${new Set(catalogKeys).size} distinct`);
+  check("all 29,706 catalog keys are distinct", new Set(catalogKeys).size === 29706, `got ${new Set(catalogKeys).size} distinct`);
   const oldKeys = new Set(catalogKeys.filter((k) => !ceByKey.has(k)));
   check("pre-existing key space is 5,572 keys", oldKeys.size === 5572, `got ${oldKeys.size}`);
   check("no import key collides with the pre-existing key space", ceData.every((r) => !oldKeys.has(r.key)));
@@ -282,7 +287,7 @@ console.log("owned-state diff + backup round-trip");
   await call(ctx1, "setCarState", { carKey: "customotto", owned: true });
   await call(ctx1, "setCarState", { carKey: "dccarsm1", owned: true, isChase: true });
   const s1 = await call(ctx1, "getState", {});
-  check("seeded book: catalog total is 26,844", s1.stats.total === 26844, `got ${s1.stats.total}`);
+  check("seeded book: catalog total is 29,706", s1.stats.total === 29706, `got ${s1.stats.total}`);
   check("seeded book: 3 owned cars", s1.stats.owned === 3, `got ${s1.stats.owned}`);
   check("seeded book: 4 copies (16 Angels x2)", s1.stats.copies === 4, `got ${s1.stats.copies}`);
   check("seeded book: 1 Treasure Hunt, 0 Super Treasure Hunt", s1.stats.th === 1 && s1.stats.sth === 0, `got th ${s1.stats.th} sth ${s1.stats.sth}`);
@@ -304,7 +309,7 @@ console.log("owned-state diff + backup round-trip");
   const res = await call(ctx2, "importBackup", { json: JSON.stringify(file) });
   check("restore succeeds", res.ok === true, res.error ?? "");
   const s2 = await call(ctx2, "getState", {});
-  check("restored book: catalog total is still 26,844", s2.stats.total === 26844, `got ${s2.stats.total}`);
+  check("restored book: catalog total is still 29,706", s2.stats.total === 29706, `got ${s2.stats.total}`);
   check("restored book: owned/copies/th/sth match the seed exactly", s2.stats.owned === 3 && s2.stats.copies === 4 && s2.stats.th === 1 && s2.stats.sth === 0, JSON.stringify(s2.stats));
   check("restored book: points are still 82 / 82", s2.points.lifetime === 82 && s2.points.balance === 82, `got ${s2.points.lifetime} / ${s2.points.balance}`);
   check("restored book: streak is still 0 / 0", s2.streak.current === 0 && s2.streak.best === 0, JSON.stringify(s2.streak));
@@ -322,11 +327,11 @@ console.log("owned-state diff + backup round-trip");
 }
 
 // --- perf (plan §8 method, Bun probe against the NEW catalog) ---------------
-console.log("perf at 26,844 entries");
+console.log("perf at 29,706 entries");
 {
   // Replicates App.tsx's per-filter-cycle ops (same shapes as
   // ~/workspace/hotwheels-catalog-check/perf-probe.mjs, adapted to the
-  // real 26,844-entry CATALOG instead of building a combined set): the
+  // real 29,706-entry CATALOG instead of building a combined set): the
   // haystack is name + details + tag labels, the scan is a linear
   // includes(), grouping is castingBase over the whole set, then a full
   // sort by name, and the known-Map build is the getState one.

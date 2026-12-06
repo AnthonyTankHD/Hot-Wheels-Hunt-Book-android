@@ -51,7 +51,7 @@ function eq(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-const STAMP = "v96-2026-12-05-complete-edition-chunks-11-13";
+const STAMP = "v97-2026-12-05-complete-edition-chunks-14-15";
 const squash = (s) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 // Index rows are positional arrays:
@@ -60,28 +60,16 @@ const index = JSON.parse(read(["client", "src", "complete-edition-index.json"]))
 const indexRows = index.rows;
 
 // Deterministic picks from the index + catalog (not hardcoded names):
-// BROWSE_CAT = first row of page 1 already in the built-in catalog;
-// BROWSE_NEW / BROWSE_NEW2 = the first two rows NOT in the catalog on
-// the first browse page that has at least two of them (the select +
-// import target and the mode-switch persistence target).
-// Page 1 has no New rows left at v96 — chunks 11–13 filled in the last
-// ones — so the New picks come from a later page (page 420 at v96) and
-// the live flow pages Browse forward to it with Load more.
+// BROWSE_CAT = first row of page 1 already in the built-in catalog.
+// At v97 the import is COMPLETE — no index row is New anywhere, so
+// there is no select/import target left; the live flow asserts that
+// end state instead (all rows "Already in catalog", nothing
+// selectable, import button at (0) and disabled). Selection
+// persistence across modes cannot be exercised live with 0 New rows.
 const catalogNames = new Set(CATALOG.map((c) => squash(c.n)));
 const page1 = indexRows.slice(0, 50);
 const BROWSE_CAT = page1.find((r) => catalogNames.has(squash(r[0])));
-let BROWSE_PAGE = 1;
-let BROWSE_NEW;
-let BROWSE_NEW2;
-for (let p = 1; p * 50 < indexRows.length; p++) {
-  const page = indexRows.slice(p * 50, p * 50 + 50);
-  const news = page.filter((r) => !catalogNames.has(squash(r[0])));
-  if (news.length >= 2) {
-    BROWSE_PAGE = p + 1;
-    [BROWSE_NEW, BROWSE_NEW2] = news;
-    break;
-  }
-}
+const NEW_TOTAL = indexRows.filter((r) => !catalogNames.has(squash(r[0]))).length;
 const ceHaystack = (row) => `${row[0]} ${row[1]} ${row[2]} ${row[3]}`.toLowerCase();
 const OVER_QUERY = ["2024", "2023", "2022", "2020", "2019"].find(
   (q) => indexRows.filter((r) => ceHaystack(r).includes(q)).length > 50,
@@ -93,7 +81,7 @@ console.log("source wiring");
 {
   const panel = read(["client", "src", "CeImportPanel.tsx"]);
   check("CeImportPanel.tsx exists", existsSync(at("client", "src", "CeImportPanel.tsx")));
-  check("stamp is v95 (bumped for the chunks 8–10 ship)", has(read(["client", "src", "build-stamp.ts"]), `"${STAMP}"`));
+  check("stamp is v97 (bumped for the chunks 14–15 ship)", has(read(["client", "src", "build-stamp.ts"]), `"${STAMP}"`));
   check("shell stays 7 (no native change)", /SHELL_VERSION = 7/.test(read(["client", "src", "build-stamp.ts"])));
   check("panel has a Search | Browse toggle group", has(panel, 'aria-label="Complete Edition list view"'));
   check("toggle uses the app's segmented switch style", has(panel, 'className="gallery-switch"'));
@@ -116,10 +104,9 @@ console.log("source wiring");
   check("loader still dynamic-imports the index (lazy, not static)", has(read(["client", "src", "completeEditionIndex.ts"]), 'import("./complete-edition-index.json")'));
   check("panel has no static import of the index", !has(panel, "complete-edition-index.json"));
   check("picks: page 1 has a catalog row for the badge check", BROWSE_CAT !== undefined, BROWSE_CAT?.[0]);
-  check(`picks: browse page ${BROWSE_PAGE} has a new row for the select/import check`, BROWSE_NEW !== undefined, BROWSE_NEW?.[0]);
-  check(`picks: browse page ${BROWSE_PAGE} has a second new row for the mode-switch check`, BROWSE_NEW2 !== undefined, BROWSE_NEW2?.[0]);
+  check("picks: no New rows remain anywhere (import complete)", NEW_TOTAL === 0, `${NEW_TOTAL} New rows left`);
   check("picks: an over-50-match query exists for the search-cap check", OVER_QUERY !== undefined, `${OVER_QUERY} (${OVER_COUNT} matches)`);
-  console.log(`  info picks: CAT=${JSON.stringify(BROWSE_CAT?.[0])} PAGE=${BROWSE_PAGE} NEW=${JSON.stringify(BROWSE_NEW?.[0])} NEW2=${JSON.stringify(BROWSE_NEW2?.[0])} OVER=${OVER_QUERY} (${OVER_COUNT})`);
+  console.log(`  info picks: CAT=${JSON.stringify(BROWSE_CAT?.[0])} NEW_TOTAL=${NEW_TOTAL} OVER=${OVER_QUERY} (${OVER_COUNT})`);
 }
 
 // --- live: browse flow in the real built client ----------------------------
@@ -330,14 +317,6 @@ const SEED_HTML = `<!doctype html><html><head><title>seeding</title></head><body
             evalJs(`(() => { const p = ${panelJs}; return p ? p.querySelectorAll('ul li label').length : -1; })()`).catch(() => -1);
           const rowWithStatus = async (name, status) =>
             evalJs(`(() => { const p = ${panelJs}; if (!p) return false; return [...p.querySelectorAll('ul li label')].some((l) => (l.textContent || '').includes(${JSON.stringify(name)}) && (l.textContent || '').includes(${JSON.stringify(status)})); })()`).catch(() => false);
-          // Exact-name match on the bold name span (v96): the picks
-          // moved to browse page 420 as the catalog grew, and
-          // BROWSE_NEW2 ("Tuner") is a substring of 40 earlier Search
-          // matches ("Manga Tuner", the "Japanese Tuners" series, …),
-          // so a whole-label substring find returns the wrong row's
-          // checkbox. The name span is the row's own name, exact.
-          const rowChecked = async (name) =>
-            evalJs(`(() => { const p = ${panelJs}; if (!p) return false; const l = [...p.querySelectorAll('ul li label')].find((x) => { const b = x.querySelector('span span'); return b && b.textContent === ${JSON.stringify(name)}; }); const cb = l && l.querySelector('input[type="checkbox"]'); return cb ? cb.checked : false; })()`).catch(() => false);
           const panelHas = async (text) =>
             evalJs(`(() => { const p = ${panelJs}; return p ? (p.textContent || '').includes(${JSON.stringify(text)}) : false; })()`).catch(() => false);
           const clickPanelButton = async (text) =>
@@ -401,67 +380,46 @@ const SEED_HTML = `<!doctype html><html><head><title>seeding</title></head><body
           check("browse 100th row is the 100th index row", names100[99] === indexRows[99][0], `got ${JSON.stringify(names100[99])}, want ${JSON.stringify(indexRows[99][0])}`);
           check("browse first 50 rows are unchanged after Load more", eq(names100.slice(0, 50), names50), "first page moved");
 
-          // --- Page forward to the picks page (v96: page 420) ---------------
-          // The New picks live on browse page BROWSE_PAGE, not page 1
-          // (page 1 has no New rows left at v96). Load more until that
-          // page is rendered, then the New badge shows there.
-          for (let p = 3; p <= BROWSE_PAGE; p++) {
-            check(`Load more reaches page ${p}`, (await clickPanelButton("Load more")) === true);
-            check(
-              `browse shows ${p * 50} rows after Load more`,
-              await poll(async () => (await rowCount()) === p * 50, 12, 500),
-              `got ${await rowCount()}`,
-            );
-          }
+          // --- No New rows anywhere (import complete at v97) ---------------
+          // Page 1 had no New rows left at v96; chunks 14–15 filled the
+          // rest, so the first 100 rows — like every row — are catalog
+          // rows. The import button sits at (0) and disabled.
           check(
-            `browse page ${BROWSE_PAGE} shows "${BROWSE_NEW[0]}" as "New — not in the book yet"`,
-            (await rowWithStatus(BROWSE_NEW[0], "New — not in the book yet")) === true,
+            'browse shows no "New — not in the book yet" row in the first 100',
+            (await evalJs(`(() => { const p = ${panelJs}; return [...p.querySelectorAll('ul li label')].every((l) => !(l.textContent || '').includes('New — not in the book yet')); })()`)) === true,
+            "a New row appeared",
+          );
+          check(
+            'browse first 100 rows are all "Already in catalog"',
+            (await evalJs(`(() => { const p = ${panelJs}; return [...p.querySelectorAll('ul li label')].every((l) => (l.textContent || '').includes('Already in catalog')); })()`)) === true,
+            "a row is not Already in catalog",
+          );
+          check(
+            "import button reads 'Import selected (0)' and is disabled in Browse",
+            (await evalJs(`(() => { const p = ${panelJs}; const b = [...p.querySelectorAll('button')].find((x) => (x.textContent || '').includes('Import selected')); return b ? (b.textContent || '').includes('(0)') && b.disabled : false; })()`)) === true,
+            "import button is enabled or non-zero",
           );
 
-          // --- Selection survives a mode switch -----------------------------
-          // Exact-name match here too (same v96 "Tuner" reason as
-          // rowChecked above): the label must be the row's own name,
-          // not a longer name containing it.
-          const selectRow = async (name) =>
-            evalJs(`(() => { const p = ${panelJs}; const l = [...p.querySelectorAll('ul li label')].find((x) => { const b = x.querySelector('span span'); return b && b.textContent === ${JSON.stringify(name)} && (x.textContent || '').includes('New — not in the book yet'); }); if (!l) return false; const cb = l.querySelector('input[type="checkbox"]'); if (!cb || cb.disabled) return false; cb.click(); return cb.checked; })()`).catch(() => false);
-          check(`selecting "${BROWSE_NEW2[0]}" in Browse works`, (await selectRow(BROWSE_NEW2[0])) === true);
+          // --- Mode switch keeps the browse page (no selection to carry) --
+          // With 0 New rows there is nothing selectable, so the shared-
+          // selection persistence cannot be exercised live here; the
+          // switch itself and the rendered page must survive the round
+          // trip unchanged.
           check("switching to Search works", (await clickPanelButton("Search")) === true);
-          await setSearch("Search the Complete Edition list", BROWSE_NEW2[0]);
+          await setSearch("Search the Complete Edition list", "16 Angels");
           check(
-            `selection survives into Search ("${BROWSE_NEW2[0]}" still checked)`,
-            await poll(() => rowChecked(BROWSE_NEW2[0])),
-            "checkbox lost its check in Search",
+            'search "16 Angels" shows an "Already in catalog" row',
+            await poll(() => rowWithStatus("16 Angels", "Already in catalog")),
+            "no catalog row found",
           );
           check("switching back to Browse works", (await clickPanelButton("Browse")) === true);
           check(
-            `selection survives back into Browse ("${BROWSE_NEW2[0]}" still checked)`,
-            await poll(() => rowChecked(BROWSE_NEW2[0])),
-            "checkbox lost its check in Browse",
+            "browse still shows 100 rows after the mode round trip",
+            await poll(async () => (await rowCount()) === 100, 12, 500),
+            `got ${await rowCount()}`,
           );
-          // Deselect it again so the import below covers exactly one row.
-          // (selectRow returns the checkbox state after the click.)
-          check(`deselecting "${BROWSE_NEW2[0]}" in Browse works`, (await selectRow(BROWSE_NEW2[0])) === false);
-          await sleep(300);
-          check("deselected row is unchecked again", (await rowChecked(BROWSE_NEW2[0])) === false);
-
-          // --- Import from Browse -------------------------------------------
-          check(`selecting "${BROWSE_NEW[0]}" in Browse works`, (await selectRow(BROWSE_NEW[0])) === true);
-          check(
-            "import button counts the 1 selected casting in Browse",
-            (await panelHas("Import selected (1)")) === true,
-          );
-          const importClicked = await clickPanelButton("Import selected (1)");
-          check("import button imports the 1 selected casting", importClicked === true);
-          check(
-            "import reports 'Added 1 new'",
-            await poll(async () => panelHas("Added 1 new")),
-            "import result line missing",
-          );
-          check(
-            "imported row flips to 'Already imported' in Browse",
-            await poll(() => rowWithStatus(BROWSE_NEW[0], "Already imported")),
-            "status never flipped",
-          );
+          const namesAfter = await rowNames();
+          check("browse first row is still the first index row after the round trip", namesAfter[0] === indexRows[0][0], `got ${JSON.stringify(namesAfter[0])}`);
 
           // --- Search mode is unchanged --------------------------------------
           check("switching to Search works (round 2)", (await clickPanelButton("Search")) === true);
@@ -482,13 +440,13 @@ const SEED_HTML = `<!doctype html><html><head><title>seeding</title></head><body
             (await panelHas(`${OVER_COUNT.toLocaleString()} matches — showing the first 50`)) === true,
             "match-count line missing or changed",
           );
+          check("search box accepts a broad query", (await setSearch("Search the Complete Edition list", "20")) === true);
           check(
-            "search still finds a known new casting by name",
-            await poll(async () => {
-              await setSearch("Search the Complete Edition list", BROWSE_NEW2[0]);
-              return rowWithStatus(BROWSE_NEW2[0], "New — not in the book yet");
-            }),
-            "known new casting not found by search",
+            'search "20" shows no "New — not in the book yet" row',
+            await poll(async () =>
+              evalJs(`(() => { const p = ${panelJs}; return [...p.querySelectorAll('ul li label')].every((l) => !(l.textContent || '').includes('New — not in the book yet')); })()`),
+            ),
+            "a New row appeared in search",
           );
 
           // --- Layout: no horizontal overflow at 390px and 360px ------------
