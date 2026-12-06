@@ -54,7 +54,7 @@ function eq(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-const STAMP = "v97-2026-12-05-complete-edition-chunks-14-15";
+const STAMP = "v98-2026-12-05-complete-edition-rename";
 const squash = (s) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 // Index rows are positional arrays:
@@ -95,7 +95,7 @@ console.log("source wiring");
 {
   const panel = read(["client", "src", "CeImportPanel.tsx"]);
   check("CeImportPanel.tsx exists", existsSync(at("client", "src", "CeImportPanel.tsx")));
-  check("stamp is v97", has(read(["client", "src", "build-stamp.ts"]), `"${STAMP}"`));
+  check("stamp is v98", has(read(["client", "src", "build-stamp.ts"]), `"${STAMP}"`));
   check("shell stays 7 (no native change)", /SHELL_VERSION = 7/.test(read(["client", "src", "build-stamp.ts"])));
   check("panel has a New only toggle", has(panel, "New only"));
   check("New only is a toggle button with aria-pressed", has(panel, "aria-pressed={newOnly}"));

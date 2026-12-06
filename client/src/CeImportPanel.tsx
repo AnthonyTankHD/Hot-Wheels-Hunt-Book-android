@@ -1,6 +1,8 @@
 // Settings panel: import castings from the Complete Edition list — the
 // full Showcase catalog (36,819 cars, 29,039 collapsed releases) —
-// without waiting for that casting's chunk to land. Android app only.
+// now fully in the catalog (the import is complete, so every release
+// is already in the book and there is nothing new left to pull in).
+// Android app only.
 //
 // Two modes share one list, one selection, and one import flow:
 // Search (the default — deferred search, like the Cars search, capped
@@ -310,10 +312,11 @@ export function CeImportPanel(props: Props) {
     <div className="build-update">
       <p className="text-sm font-bold text-[var(--text)]">Import castings from the Complete Edition list</p>
       <p className="mt-1 text-sm text-[var(--dim)]">
-        Search or browse the full Complete Edition list — all 36,819 Showcase cars, 29,039 releases — and add the ones you want now
-        instead of waiting for their chunk to land. One entry per casting name: if several releases share a name, only the first you pick
-        is added. Added cars are not owned and earn no points; mark one owned with a photo as usual. Cars already in the checklist are
-        never duplicated, and their owned marks, photos and details stay put.
+        Search or browse the full Complete Edition list — all 36,819 Showcase cars, 29,039 releases. The whole list is already in the
+        book now (the import is complete), so there is nothing new left to pull in.
+        One entry per casting name: if several releases share a name, only the first you pick is added. Added cars are not owned and
+        earn no points; mark one owned with a photo as usual. Cars already in the checklist are never duplicated, and their owned marks,
+        photos and details stay put.
       </p>
       {!open && (
         <div className="mt-2">

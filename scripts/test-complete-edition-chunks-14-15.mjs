@@ -190,7 +190,7 @@ console.log("source wiring");
   check("final import total: 24,134 new entries over the 5,572 base (29,706 - 5,572)", CATALOG.length - 5572 === 24134, `${CATALOG.length - 5572}`);
   check("gen-complete-edition.mjs derives already-represented from the base catalog, not catalog.ts", has(read(["scripts", "gen-complete-edition.mjs"]), "loadBaseNames") && has(read(["scripts", "gen-complete-edition.mjs"]), "cars.csv") && !/appNames = new Set\(CATALOG\.map/.test(read(["scripts", "gen-complete-edition.mjs"])));
   check("catalog.ts header says 29706-entry literal", has(read(["server", "src", "catalog.ts"]), "29706-entry literal"));
-  check("build stamp is v97-2026-12-05-complete-edition-chunks-14-15", has(read(["client", "src", "build-stamp.ts"]), "v97-2026-12-05-complete-edition-chunks-14-15"));
+  check("build stamp is v98-2026-12-05-complete-edition-rename", has(read(["client", "src", "build-stamp.ts"]), "v98-2026-12-05-complete-edition-rename"));
   // Boundary accounting: the chunk table's from/to casting names are
   // the first/last groups in sorted order, but a boundary group can
   // emit 0 rows when its variants were already represented. Chunk

@@ -1,6 +1,6 @@
 {
   "appId": "com.huntbook.hotwheels",
-  "appName": "Hot Wheels Hunt Book",
+  "appName": "Hot Wheels Hunt Book Complete Edition",
   "webDir": "client/dist-android",
   "server": {
     "androidScheme": "https"

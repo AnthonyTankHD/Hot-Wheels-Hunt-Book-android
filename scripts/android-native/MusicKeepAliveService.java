@@ -92,7 +92,7 @@ public class MusicKeepAliveService extends Service {
             b = new Notification.Builder(this);
         }
         b.setSmallIcon(android.R.drawable.ic_media_play);
-        b.setContentTitle(title != null && !title.isEmpty() ? title : "Hot Wheels Hunt Book");
+        b.setContentTitle(title != null && !title.isEmpty() ? title : "Hot Wheels Hunt Book Complete Edition");
         b.setContentText(artist != null && !artist.isEmpty() ? artist : "Music playing");
         b.setOngoing(true);
         b.addAction(android.R.drawable.ic_media_previous, "Previous", actionIntent(ACTION_PREV, 1));

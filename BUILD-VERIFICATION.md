@@ -1,4 +1,4 @@
-# Build verification — standalone open-source Hot Wheels Hunt Book
+# Build verification — standalone open-source Hot Wheels Hunt Book Complete Edition
 
 Verified 2026-11-12 on this VM (Linux x64) by building from the
 packaged source. Source: Muse Build v51, converted to standalone
@@ -34,7 +34,7 @@ bun run build
 
 PORT=3000 HUNT_BOOK_DB=/tmp/hh-test.db HUNT_BOOK_BLOBS=/tmp/hh-blobs \
   bun run server/src/server.ts
-# Hot Wheels Hunt Book (standalone) listening on http://0.0.0.0:3000
+# Hot Wheels Hunt Book Complete Edition (standalone) listening on http://0.0.0.0:3000
 # Database: /tmp/hh-test.db
 # Blobs:    /tmp/hh-blobs
 ```

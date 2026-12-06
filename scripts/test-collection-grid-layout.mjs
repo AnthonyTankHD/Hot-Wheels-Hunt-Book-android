@@ -118,7 +118,7 @@ console.log("source wiring");
   const app = read(["client", "src", "App.tsx"]);
   const css = read(["client", "src", "theme.css"]);
   const stamp = read(["client", "src", "build-stamp.ts"]);
-  check("stamp is v97-2026-12-05-complete-edition-chunks-14-15", has(stamp, "v97-2026-12-05-complete-edition-chunks-14-15"));
+  check("stamp is v98-2026-12-05-complete-edition-rename", has(stamp, "v98-2026-12-05-complete-edition-rename"));
   check("year/series pills derive from the details string", has(app, "function yearSeriesPills") && has(app, "split(\" · \")") && has(app, "/^(19|20)\\d\\d$/"));
   check("grid tile renders as tile--grid with a per-car key", has(app, "tile--grid") && has(app, "data-car={car.k}"));
   check("grid tile shows year + series pills and the status row", has(app, "cg-pill--year") && has(app, "cg-pill--series") && has(app, "cg-status"));

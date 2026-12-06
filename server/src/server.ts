@@ -1,4 +1,4 @@
-// Standalone server for the open-source Hot Wheels Hunt Book.
+// Standalone server for the open-source Hot Wheels Hunt Book Complete Edition.
 //
 // Run with `bun run start` (or `bun run server/src/server.ts`).
 // It serves the built client (`client/dist/`, built by `bun run build`)
@@ -238,7 +238,7 @@ const server = Bun.serve({
   },
 });
 
-console.log(`Hot Wheels Hunt Book (standalone) listening on http://${server.hostname}:${server.port}`);
+console.log(`Hot Wheels Hunt Book Complete Edition (standalone) listening on http://${server.hostname}:${server.port}`);
 console.log(`Database: ${DB_PATH}`);
 console.log(`Blobs:    ${BLOBS_DIR}`);
 console.log(`Client:   ${DIST_DIR}`);

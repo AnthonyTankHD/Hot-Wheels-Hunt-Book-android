@@ -303,15 +303,15 @@ function castingGroupKey(name: string): string {
 /* Cached group/sort keys (v95 perf patch): both keys are pure functions
    of the name, and the Cars list recomputes them once per car per
    keystroke — and once per comparison inside the A–Z sort, which is
-   O(n log n) regex chains on a 26,844-car catalog. Measured before the
+   O(n log n) regex chains on a 29,706-car catalog. Measured before the
    patch (exact app cycle, Bun): the empty-query cycle was ~241 ms,
    ~196 ms of it inside the sort comparator. Caching the keys per name
    brings it to ~31 ms with the same order. Same precedent as the
    haystack WeakMap cache below: names are static catalog data, and a
    custom car added at runtime just adds its own entry. The caches are
    name-keyed (not per-car) because many cars share one name's key
-   shape; the entries are two short strings each (~8,600 distinct
-   names at 26,844 cars). */
+   shape; the entries are two short strings each (~7,600 distinct
+   names at 29,706 cars, measured). */
 const groupKeyCache = new Map<string, string>();
 function castingGroupKeyCached(name: string): string {
   const hit = groupKeyCache.get(name);
@@ -384,6 +384,8 @@ function sortAzWith(cars: DisplayCar[], groupInfo: Map<string, { base: string; s
    series ~170 ms VM (~510–850 ms phone est.), new/old ~125 ms VM,
    own/miss ~41 ms VM — all over the 150 ms search grade on the empty
    query, because the A–Z memo (fullCatalogAz) never covered them.
+   Measured after the patch (v97 suite, same method): series ~24 ms VM,
+   new/old ~20 ms VM, own/miss ~16–17 ms VM — all under the grade.
    Same decorate-sort-undecorate pattern as sortAzWith (v95): each
    car's rank / year / owned flag is computed once per cycle, the sort
    compares precomputed tuples, and the order is identical to the old
@@ -1775,7 +1777,7 @@ function SplashScreen({ onDone }: { onDone: () => void }) {
       ref={splashRef}
       role="dialog"
       aria-modal="true"
-      aria-label="Hot Wheels Hunt Book splash screen"
+      aria-label="Hot Wheels Hunt Book Complete Edition splash screen"
       className={`splash${leaving ? " leaving" : ""}`}
       style={{
         backgroundColor: "#1a7bff",
@@ -7727,7 +7729,7 @@ function MusicView(props: {
       nav.mediaSession.metadata = currentTrack
         ? new MediaMetadata({
             title: currentTrack.name,
-            artist: "Hot Wheels Hunt Book",
+            artist: "Hot Wheels Hunt Book Complete Edition",
             artwork: currentTrack.coverUrl
               ? [{ src: currentTrack.coverUrl, sizes: "512x512", type: currentTrack.coverContentType ?? "image/jpeg" }]
               : [],
@@ -9670,6 +9672,10 @@ function PerformanceTest(props: {
 
       const coldLoadMs = bootMarks.dataReadyMs;
       const homeSettledMs = bootMarks.homeSettledMs;
+      // Grade thresholds below were calibrated when the catalog was
+      // ~5,716 cars (v85 era); the catalog is now 29,706 cars and the
+      // thresholds are unchanged — a "slow" here means slow at full
+      // catalog size, not a stale bar.
       const grades: { name: string; grade: PerfGrade; reason: string }[] = [];
       if (coldLoadMs !== null) {
         grades.push({
@@ -10005,7 +10011,7 @@ function DiagnosticsView(props: {
           Read-only — live numbers from your saved Hunt Book data.
         </p>
         <div className="mt-2">
-          <Row label="App" value="Hot Wheels Hunt Book" />
+          <Row label="App" value="Hot Wheels Hunt Book Complete Edition" />
           <Row label="Edition" value="Ultimate Edition" />
           <Row label="Catalog" value={`${data.stats.total.toLocaleString()} cars`} />
         </div>

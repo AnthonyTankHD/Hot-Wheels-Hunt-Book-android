@@ -51,7 +51,7 @@ function eq(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-const STAMP = "v97-2026-12-05-complete-edition-chunks-14-15";
+const STAMP = "v98-2026-12-05-complete-edition-rename";
 const squash = (s) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 // Index rows are positional arrays:
@@ -81,7 +81,7 @@ console.log("source wiring");
 {
   const panel = read(["client", "src", "CeImportPanel.tsx"]);
   check("CeImportPanel.tsx exists", existsSync(at("client", "src", "CeImportPanel.tsx")));
-  check("stamp is v97 (bumped for the chunks 14–15 ship)", has(read(["client", "src", "build-stamp.ts"]), `"${STAMP}"`));
+  check("stamp is v98 (bumped for the Complete Edition rename ship)", has(read(["client", "src", "build-stamp.ts"]), `"${STAMP}"`));
   check("shell stays 7 (no native change)", /SHELL_VERSION = 7/.test(read(["client", "src", "build-stamp.ts"])));
   check("panel has a Search | Browse toggle group", has(panel, 'aria-label="Complete Edition list view"'));
   check("toggle uses the app's segmented switch style", has(panel, 'className="gallery-switch"'));

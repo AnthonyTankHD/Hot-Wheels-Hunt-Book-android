@@ -185,7 +185,7 @@ console.log("source wiring");
   check("chunks 11–13 emitted new entries sum to 5,080 (table total minus the 2 QA rows)", ceNew.length === 5080, `${ceNew.length}`);
   check("gen-complete-edition.mjs derives already-represented from the base catalog, not catalog.ts", has(read(["scripts", "gen-complete-edition.mjs"]), "loadBaseNames") && has(read(["scripts", "gen-complete-edition.mjs"]), "cars.csv") && !/appNames = new Set\(CATALOG\.map/.test(read(["scripts", "gen-complete-edition.mjs"])));
   check("catalog.ts header says 29706-entry literal", has(read(["server", "src", "catalog.ts"]), "29706-entry literal"));
-  check("build stamp is v97-2026-12-05-complete-edition-chunks-14-15", has(read(["client", "src", "build-stamp.ts"]), "v97-2026-12-05-complete-edition-chunks-14-15"));
+  check("build stamp is v98-2026-12-05-complete-edition-rename", has(read(["client", "src", "build-stamp.ts"]), "v98-2026-12-05-complete-edition-rename"));
 }
 
 // --- keys: pattern + distinctness + no collisions ---------------------------

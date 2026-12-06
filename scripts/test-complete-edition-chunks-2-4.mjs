@@ -106,7 +106,7 @@ function parseCsv(text) {
   return rows.filter((r) => r.some((c) => c.trim() !== ""));
 }
 
-const STAMP = "v97-2026-12-05-complete-edition-chunks-14-15";
+const STAMP = "v98-2026-12-05-complete-edition-rename";
 const strip = (s) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 // Chunk-1 import rows, keyed by key, with details split into segments.

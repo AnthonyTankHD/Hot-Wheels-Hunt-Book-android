@@ -120,7 +120,7 @@ check("both copies of the plugin are in sync", java === javaCopy);
 // --- stamp + docs ---------------------------------------------------------
 console.log("stamp + docs");
 const stamp = read(["client", "src", "build-stamp.ts"]);
-check("stamp is v97-2026-12-05-complete-edition-chunks-14-15", has(stamp, '"v97-2026-12-05-complete-edition-chunks-14-15"'));
+check("stamp is v98-2026-12-05-complete-edition-rename", has(stamp, '"v98-2026-12-05-complete-edition-rename"'));
 check("shell is 7 (the native plugin changed)", has(stamp, "SHELL_VERSION = 7"));
 const plan = read(["DATA-PLAN.md"]);
 check("DATA-PLAN has a v78 section", has(plan, "## Player optimization") && has(plan, "v78"));

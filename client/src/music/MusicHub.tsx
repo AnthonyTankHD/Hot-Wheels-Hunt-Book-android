@@ -140,7 +140,7 @@ function Hub(props: {
         const ok = await ensureMusicAccess();
         if (stopped) return;
         if (!ok) {
-          setScanMsg("Music access was not allowed. In Android Settings > Apps > Hot Wheels Hunt Book > Permissions, allow Music and audio, then open the playlist again.");
+          setScanMsg("Music access was not allowed. In Android Settings > Apps > Hot Wheels Hunt Book Complete Edition > Permissions, allow Music and audio, then open the playlist again.");
           setLookup(null);
           return;
         }
@@ -178,7 +178,7 @@ function Hub(props: {
     try {
       const ok = await ensureMusicAccess();
       if (!ok) {
-        setScanMsg("Music access was not allowed. In Android Settings > Apps > Hot Wheels Hunt Book > Permissions, allow Music and audio, then scan again.");
+        setScanMsg("Music access was not allowed. In Android Settings > Apps > Hot Wheels Hunt Book Complete Edition > Permissions, allow Music and audio, then scan again.");
         return;
       }
       const list = await scanPhone((d, t) => !silent && setScanMsg(`Reading ${d} of ${t}…`));
