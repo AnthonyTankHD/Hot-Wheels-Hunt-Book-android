@@ -128,7 +128,7 @@ console.log("source wiring");
 {
   const app = read(["client", "src", "App.tsx"]);
   const css = read(["client", "src", "theme.css"]);
-  check("variantGroupMembers groups by the squashed casting key over the whole catalog", has(app, "function variantGroupMembers(all: DisplayCar[], car: DisplayCar): DisplayCar[]") && has(app, "all.filter((c) => castingGroupKey(c.n) === gk).sort(compareCars)"));
+  check("variantGroupMembers groups by the squashed casting key over the whole catalog", has(app, "function variantGroupMembers(all: DisplayCar[], car: DisplayCar): DisplayCar[]") && has(app, "all.filter((c) => castingGroupKeyCached(c.n) === gk).sort(compareCars)"));
   check("singletons get no group (fewer than 2 members)", has(app, "return members.length >= 2 ? members : [];"));
   check("App passes the open car's group + a navigate callback into CarSheet", has(app, "const selectedVariants = useMemo(") && has(app, "variants={selectedVariants}") && has(app, "onNavigateVariant={setSelectedKey}"));
   check("sheet nav wraps at both ends", has(app, "(variantIndex + delta + props.variants.length) % props.variants.length"));

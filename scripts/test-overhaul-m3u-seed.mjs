@@ -206,7 +206,7 @@ check(
 // --- 5. build identity ----------------------------------------------------
 console.log("stamp");
 const stamp = read(["client", "src", "build-stamp.ts"]);
-check('stamp is v94-2026-12-03-ce-importer-new-only-filter', has(stamp, '"v94-2026-12-03-ce-importer-new-only-filter"'));
+check('stamp is v95-2026-12-05-complete-edition-chunks-8-10', has(stamp, '"v95-2026-12-05-complete-edition-chunks-8-10"'));
 
 // --- summary --------------------------------------------------------------
 console.log(`\n${pass} passed, ${fail} failed`);

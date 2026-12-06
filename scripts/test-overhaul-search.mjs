@@ -51,7 +51,7 @@ console.log("P1-1 deferred Cars search");
   // when the list is already A–Z and sorts on the spot only on a tap.
   check("azFiltered is gone (no second full A–Z sort)", !has(app, "azFiltered"));
   check("jumpToLetter reuses ordered when the sort is A–Z",
-    has(app, 'const az = sort === "az" ? ordered : [...filtered].sort(compareAz);'));
+    has(app, 'const az = sort === "az" ? ordered : sortAz(filtered);'));
   check("jumpToLetter finds the letter in that A–Z order",
     has(app, "const idx = az.findIndex((c) => displayInitial(c) === letter);"));
 }

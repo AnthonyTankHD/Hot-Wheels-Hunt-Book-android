@@ -9,14 +9,14 @@
 //   chunk 4: 409 castings, 2,493 raw = 2,115 collapsed + 378
 //     collapsed-away, 509 already represented, 1,606 new.
 // Final catalog after chunks 1–4 is 12,360 entries (7,303 + 5,057);
-// the cumulative catalog is now 16,853 after chunks 5–7 (v91).
+// the cumulative catalog is now 21,764 after chunks 8–10 (v95).
 // The CSV is ordered by chunk (chunk 1 = rows 1–1,731, chunk 2 =
 // 1,732–3,433, chunk 3 = 3,434–5,182, chunk 4 = 5,183–6,788; chunks
-// 5–7 follow as rows 6,789–11,281); the
+// 5–7 follow as rows 6,789–11,281, chunks 8–10 as rows 11,282–16,192); the
 // "new rows" below are rows 1,732–6,788. Chunk 1 keeps its own suite
 // (test-complete-edition-chunk-1.mjs, now run against the cumulative
 // catalog); the owned-state diff + backup round-trip live there and
-// cover all 11,281 import rows. This suite covers the delta.
+// cover all 16,192 import rows. This suite covers the delta.
 //
 // Per-chunk verification checklist (plan §9) covered here:
 //   1. Row counts reconcile per chunk (raw = collapsed +
@@ -106,7 +106,7 @@ function parseCsv(text) {
   return rows.filter((r) => r.some((c) => c.trim() !== ""));
 }
 
-const STAMP = "v94-2026-12-03-ce-importer-new-only-filter";
+const STAMP = "v95-2026-12-05-complete-edition-chunks-8-10";
 const strip = (s) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 // Chunk-1 import rows, keyed by key, with details split into segments.
@@ -133,8 +133,8 @@ console.log("source wiring");
   const c2 = ceData.slice(1731, 3433);
   const c3 = ceData.slice(3433, 5182);
   const c4 = ceData.slice(5182, 6788);
-  check("catalog has 16,853 entries (12,360 + 4,493)", CATALOG.length === 16853, `got ${CATALOG.length}`);
-  check("complete-edition.csv has 11,281 data rows (chunks 1–7)", ceData.length === 11281, `got ${ceData.length}`);
+  check("catalog has 21,764 entries (16,853 + 4,911)", CATALOG.length === 21764, `got ${CATALOG.length}`);
+  check("complete-edition.csv has 16,192 data rows (chunks 1–10)", ceData.length === 16192, `got ${ceData.length}`);
   check("chunks 2–4 add 5,057 new rows", ceNew.length === 5057, `got ${ceNew.length}`);
   check("chunk slices are 1,702 / 1,749 / 1,606 rows", c2.length === 1702 && c3.length === 1749 && c4.length === 1606, `${c2.length} / ${c3.length} / ${c4.length}`);
   check("CSV chunk boundaries are the sentinels (chunk 2 first/last, chunk 3 first/last, chunk 4 first/last)", c2[0]?.key === "jky31165mustang22fastback-jky31-1" && c2[1701]?.key === "57tbird-2013-3" && c3[0]?.key === "83chevysilverado-jkl06-1" && c3[1748]?.key === "vettevan-1135-1" && c4[0]?.key === "hondacrx-jkx99-85" && c4[1605]?.key === "ambulance-6451-13", `${c2[0]?.key} / ${c2[1701]?.key} / ${c3[0]?.key} / ${c3[1748]?.key} / ${c4[0]?.key} / ${c4[1605]?.key}`);
@@ -185,7 +185,7 @@ console.log("keys");
   const fb = (rs) => rs.filter((r) => /^x[a-z0-9]{8}$/.test(r.key.slice(strip(r.name).length + 1))).length;
   check("the -x<objectID[:8]> fallback counts are 10 / 6 / 10 per chunk", fb(c2) === 10 && fb(c3) === 6 && fb(c4) === 10, `${fb(c2)} / ${fb(c3)} / ${fb(c4)}`);
   const catalogKeys = CATALOG.map((c) => c.k);
-  check("all 16,853 catalog keys are distinct", new Set(catalogKeys).size === 16853, `got ${new Set(catalogKeys).size} distinct`);
+  check("all 21,764 catalog keys are distinct", new Set(catalogKeys).size === 21764, `got ${new Set(catalogKeys).size} distinct`);
   // The v89 key space = catalog keys that are not new import rows
   // (5,572 pre-existing + 1,731 chunk-1 = 7,303).
   const chunk1Keys = new Set(ceData.slice(0, 1731).map((r) => r.key));
@@ -301,14 +301,14 @@ console.log("new keys are live");
   }
   const stateOf = (s, key) => s.carStates.find((r) => r.carKey === key);
   // The full seeded-book owned-state diff + backup round-trip lives in
-  // the chunk-1 suite and covers all 11,281 import rows. Here: one key
+  // the chunk-1 suite and covers all 16,192 import rows. Here: one key
   // per new chunk is a real, known key to the server — marking each
   // owned works and earns the normal +10 (proves the new keys are
   // live, not just text in catalog.ts).
   const db = openDb();
   const ctx = makeCtx(db);
   const s0 = await call(ctx, "getState", {});
-  check("fresh book: catalog total is 16,853", s0.stats.total === 16853, `got ${s0.stats.total}`);
+  check("fresh book: catalog total is 21,764", s0.stats.total === 21764, `got ${s0.stats.total}`);
   check("fresh book: no new-chunk entry is owned or marked", !s0.carStates.some((r) => ceByKey.has(r.carKey) && !ceData.slice(0, 1731).some((x) => x.key === r.carKey)));
   await call(ctx, "setCarState", { carKey: "jky31165mustang22fastback-jky31-1", owned: true });
   await call(ctx, "setCarState", { carKey: "83chevysilverado-jkl06-1", owned: true });

@@ -50,7 +50,7 @@ function eq(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-const STAMP = "v94-2026-12-03-ce-importer-new-only-filter";
+const STAMP = "v95-2026-12-05-complete-edition-chunks-8-10";
 const squash = (s) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 // Index rows are positional arrays:
@@ -60,8 +60,8 @@ const indexRows = index.rows;
 
 // Deterministic picks from the index + catalog (not hardcoded names):
 // FILTER_CAT = first row of page 1 already in the built-in catalog;
-// FILTER_NEW = first row of page 1 NOT in the catalog (the first New
-// row overall); NEW_TOTAL = how many of the 29,039 rows are New in an
+// FILTER_NEW = the first New row overall (page 1 has no New row left
+// at v95); NEW_TOTAL = how many of the 29,039 rows are New in an
 // empty book (customCars empty, so New = name not in the catalog);
 // NEW_INDICES = the filtered Browse source list, in index order.
 // CAT_QUERY = a query whose matches are ALL catalog rows (0 New) —
@@ -71,8 +71,10 @@ const catalogNames = new Set(CATALOG.map((c) => squash(c.n)));
 const isNew = (r) => !catalogNames.has(squash(r[0]));
 const page1 = indexRows.slice(0, 50);
 const FILTER_CAT = page1.find((r) => !isNew(r));
-const FILTER_NEW = page1.find(isNew);
 const newIndices = indexRows.map((r, i) => (isNew(r) ? i : -1)).filter((i) => i >= 0);
+// Page 1 has no New row left at v95 (chunks 8–10 filled them in), so
+// FILTER_NEW is the first New row of the whole index, not of page 1.
+const FILTER_NEW = indexRows[newIndices[0]];
 const NEW_TOTAL = newIndices.length;
 const ceHaystack = (row) => `${row[0]} ${row[1]} ${row[2]} ${row[3]}`.toLowerCase();
 const CAT_QUERY = "16 Angels";
@@ -89,7 +91,7 @@ console.log("source wiring");
 {
   const panel = read(["client", "src", "CeImportPanel.tsx"]);
   check("CeImportPanel.tsx exists", existsSync(at("client", "src", "CeImportPanel.tsx")));
-  check("stamp is v94 (bumped for the New-only filter ship)", has(read(["client", "src", "build-stamp.ts"]), `"${STAMP}"`));
+  check("stamp is v95", has(read(["client", "src", "build-stamp.ts"]), `"${STAMP}"`));
   check("shell stays 7 (no native change)", /SHELL_VERSION = 7/.test(read(["client", "src", "build-stamp.ts"])));
   check("panel has a New only toggle", has(panel, "New only"));
   check("New only is a toggle button with aria-pressed", has(panel, "aria-pressed={newOnly}"));
@@ -112,7 +114,7 @@ console.log("source wiring");
   check("loader still dynamic-imports the index (lazy, not static)", has(read(["client", "src", "completeEditionIndex.ts"]), 'import("./complete-edition-index.json")'));
   check("panel has no static import of the index", !has(panel, "complete-edition-index.json"));
   check("picks: page 1 has a catalog row for the hiding check", FILTER_CAT !== undefined, FILTER_CAT?.[0]);
-  check("picks: page 1 has a new row for the showing/import check", FILTER_NEW !== undefined, FILTER_NEW?.[0]);
+  check("picks: a first New row exists for the showing/import check", FILTER_NEW !== undefined, FILTER_NEW?.[0]);
   check("picks: the filtered list is a real subset (not everything, not nothing)", NEW_TOTAL > 0 && NEW_TOTAL < indexRows.length, `${NEW_TOTAL} of ${indexRows.length}`);
   check(`picks: "${CAT_QUERY}" matches ${CAT_ALL} rows and 0 of them are New`, CAT_ALL > 0 && CAT_NEW === 0, `${CAT_ALL} all / ${CAT_NEW} new`);
   check(`picks: "${OVER_QUERY}" has ${OVER_NEW} New matches (over the 50 cap)`, OVER_NEW > 50, `${OVER_NEW} new of ${OVER_ALL}`);

@@ -193,7 +193,7 @@ console.log("client wiring: styles + stamp");
   check("screenshot grid styles exist", has(css, ".game-shots") && has(css, ".game-shot {") && has(css, ".game-shot-chip"));
   check("retag select + delete styles exist", has(css, ".game-shot-select") && has(css, ".game-shot-delete"));
   const stamp = read(["client", "src", "build-stamp.ts"]);
-  check("stamp is v94-2026-12-03-ce-importer-new-only-filter", has(stamp, '"v94-2026-12-03-ce-importer-new-only-filter"'));
+  check("stamp is v95-2026-12-05-complete-edition-chunks-8-10", has(stamp, '"v95-2026-12-05-complete-edition-chunks-8-10"'));
   check("shell stays 7 (no native change)", /SHELL_VERSION = 7/.test(stamp));
   const plan = read(["DATA-PLAN.md"]);
   check("DATA-PLAN has a v82 section", has(plan, "## Game gallery") && has(plan, "v82"));

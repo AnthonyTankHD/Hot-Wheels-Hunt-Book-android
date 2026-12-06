@@ -106,7 +106,7 @@ check("all 360 Disney keys unique", new Set(keys).size === keys.length);
 check("all Disney keys carry the dc- prefix", keys.every((k) => k.startsWith("dc")));
 const catalogTs = readFileSync(at("server", "src", "catalog.ts"), "utf8");
 const catalogKeys = [...catalogTs.matchAll(/"k":"([^"]+)"/g)].map((m) => m[1]);
-check(`generated catalog has ${catalogKeys.length} entries`, catalogKeys.length === 5188 + 360 + 24 + 1731 + 5057 + 4493, `got ${catalogKeys.length}`); // 5188 Nov-12 snapshot + 360 Disney + 24 synced 2027 castings (v71) + 1731 Complete Edition chunk 1 (v89) + 5057 Complete Edition chunks 2–4 (v90) + 4493 Complete Edition chunks 5–7 (v91)
+check(`generated catalog has ${catalogKeys.length} entries`, catalogKeys.length === 5188 + 360 + 24 + 1731 + 5057 + 4493 + 4911, `got ${catalogKeys.length}`); // 5188 Nov-12 snapshot + 360 Disney + 24 synced 2027 castings (v71) + 1731 Complete Edition chunk 1 (v89) + 5057 Complete Edition chunks 2–4 (v90) + 4493 Complete Edition chunks 5–7 (v91) + 4911 Complete Edition chunks 8–10 (v95)
 check("generated catalog keys unique", new Set(catalogKeys).size === catalogKeys.length);
 const nonDc = new Set(catalogKeys.filter((k) => !k.startsWith("dc")));
 check("no Disney key collides with a non-Disney catalog key", keys.every((k) => !nonDc.has(k)));
@@ -253,7 +253,7 @@ check("DATA-PLAN has a v79 section", plan.includes("## Disney Cars rarity") && p
 // Stamp + shell (stamp is v79 since the Disney-rarity build; shell 7 since the native plugin change in v78).
 console.log("stamp / shell");
 const stamp = readFileSync(at("client", "src", "build-stamp.ts"), "utf8");
-check('SPLASH_BUILD_STAMP is v94-2026-12-03-ce-importer-new-only-filter', stamp.includes('"v94-2026-12-03-ce-importer-new-only-filter"'));
+check('SPLASH_BUILD_STAMP is v95-2026-12-05-complete-edition-chunks-8-10', stamp.includes('"v95-2026-12-05-complete-edition-chunks-8-10"'));
 check("SHELL_VERSION is 7 (native plugin changed in v78)", /SHELL_VERSION = 7/.test(stamp));
 
 console.log(`\n${pass} passed, ${fail} failed${fail ? ` — ${failures.join("; ")}` : ""}`);

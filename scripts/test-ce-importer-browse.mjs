@@ -51,7 +51,7 @@ function eq(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-const STAMP = "v94-2026-12-03-ce-importer-new-only-filter";
+const STAMP = "v95-2026-12-05-complete-edition-chunks-8-10";
 const squash = (s) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 // Index rows are positional arrays:
@@ -61,15 +61,27 @@ const indexRows = index.rows;
 
 // Deterministic picks from the index + catalog (not hardcoded names):
 // BROWSE_CAT = first row of page 1 already in the built-in catalog;
-// BROWSE_NEW = first row of page 1 NOT in the catalog (the select +
-// import target); BROWSE_NEW2 = a second new row on page 1 (the
-// mode-switch persistence target); OVER_QUERY = a query with > 50
-// matches, to prove the search cap is unchanged.
+// BROWSE_NEW / BROWSE_NEW2 = the first two rows NOT in the catalog on
+// the first browse page that has at least two of them (the select +
+// import target and the mode-switch persistence target).
+// Page 1 has no New rows left at v95 — chunks 8–10 filled in the last
+// ones — so the New picks come from a later page (page 5 at v95) and
+// the live flow pages Browse forward to it with Load more.
 const catalogNames = new Set(CATALOG.map((c) => squash(c.n)));
 const page1 = indexRows.slice(0, 50);
 const BROWSE_CAT = page1.find((r) => catalogNames.has(squash(r[0])));
-const BROWSE_NEW = page1.find((r) => !catalogNames.has(squash(r[0])));
-const BROWSE_NEW2 = page1.filter((r) => !catalogNames.has(squash(r[0])))[1];
+let BROWSE_PAGE = 1;
+let BROWSE_NEW;
+let BROWSE_NEW2;
+for (let p = 1; p * 50 < indexRows.length; p++) {
+  const page = indexRows.slice(p * 50, p * 50 + 50);
+  const news = page.filter((r) => !catalogNames.has(squash(r[0])));
+  if (news.length >= 2) {
+    BROWSE_PAGE = p + 1;
+    [BROWSE_NEW, BROWSE_NEW2] = news;
+    break;
+  }
+}
 const ceHaystack = (row) => `${row[0]} ${row[1]} ${row[2]} ${row[3]}`.toLowerCase();
 const OVER_QUERY = ["2024", "2023", "2022", "2020", "2019"].find(
   (q) => indexRows.filter((r) => ceHaystack(r).includes(q)).length > 50,
@@ -81,7 +93,7 @@ console.log("source wiring");
 {
   const panel = read(["client", "src", "CeImportPanel.tsx"]);
   check("CeImportPanel.tsx exists", existsSync(at("client", "src", "CeImportPanel.tsx")));
-  check("stamp is v93 (bumped for the Browse-mode ship)", has(read(["client", "src", "build-stamp.ts"]), `"${STAMP}"`));
+  check("stamp is v95 (bumped for the chunks 8–10 ship)", has(read(["client", "src", "build-stamp.ts"]), `"${STAMP}"`));
   check("shell stays 7 (no native change)", /SHELL_VERSION = 7/.test(read(["client", "src", "build-stamp.ts"])));
   check("panel has a Search | Browse toggle group", has(panel, 'aria-label="Complete Edition list view"'));
   check("toggle uses the app's segmented switch style", has(panel, 'className="gallery-switch"'));
@@ -104,10 +116,10 @@ console.log("source wiring");
   check("loader still dynamic-imports the index (lazy, not static)", has(read(["client", "src", "completeEditionIndex.ts"]), 'import("./complete-edition-index.json")'));
   check("panel has no static import of the index", !has(panel, "complete-edition-index.json"));
   check("picks: page 1 has a catalog row for the badge check", BROWSE_CAT !== undefined, BROWSE_CAT?.[0]);
-  check("picks: page 1 has a new row for the select/import check", BROWSE_NEW !== undefined, BROWSE_NEW?.[0]);
-  check("picks: page 1 has a second new row for the mode-switch check", BROWSE_NEW2 !== undefined, BROWSE_NEW2?.[0]);
+  check(`picks: browse page ${BROWSE_PAGE} has a new row for the select/import check`, BROWSE_NEW !== undefined, BROWSE_NEW?.[0]);
+  check(`picks: browse page ${BROWSE_PAGE} has a second new row for the mode-switch check`, BROWSE_NEW2 !== undefined, BROWSE_NEW2?.[0]);
   check("picks: an over-50-match query exists for the search-cap check", OVER_QUERY !== undefined, `${OVER_QUERY} (${OVER_COUNT} matches)`);
-  console.log(`  info picks: CAT=${JSON.stringify(BROWSE_CAT?.[0])} NEW=${JSON.stringify(BROWSE_NEW?.[0])} NEW2=${JSON.stringify(BROWSE_NEW2?.[0])} OVER=${OVER_QUERY} (${OVER_COUNT})`);
+  console.log(`  info picks: CAT=${JSON.stringify(BROWSE_CAT?.[0])} PAGE=${BROWSE_PAGE} NEW=${JSON.stringify(BROWSE_NEW?.[0])} NEW2=${JSON.stringify(BROWSE_NEW2?.[0])} OVER=${OVER_QUERY} (${OVER_COUNT})`);
 }
 
 // --- live: browse flow in the real built client ----------------------------
@@ -365,10 +377,6 @@ const SEED_HTML = `<!doctype html><html><head><title>seeding</title></head><body
             `browse page 1 shows "${BROWSE_CAT[0]}" as "Already in catalog"`,
             (await rowWithStatus(BROWSE_CAT[0], "Already in catalog")) === true,
           );
-          check(
-            `browse page 1 shows "${BROWSE_NEW[0]}" as "New — not in the book yet"`,
-            (await rowWithStatus(BROWSE_NEW[0], "New — not in the book yet")) === true,
-          );
           check("catalog rows are not selectable in browse", (await evalJs(`(() => { const p = ${panelJs}; const l = [...p.querySelectorAll('ul li label')].find((x) => (x.textContent || '').includes(${JSON.stringify(BROWSE_CAT[0])})); const cb = l && l.querySelector('input[type="checkbox"]'); return cb ? cb.disabled : false; })()`)) === true);
 
           // --- Load more appends the next 50 -------------------------------
@@ -386,6 +394,23 @@ const SEED_HTML = `<!doctype html><html><head><title>seeding</title></head><body
           const names100 = await rowNames();
           check("browse 100th row is the 100th index row", names100[99] === indexRows[99][0], `got ${JSON.stringify(names100[99])}, want ${JSON.stringify(indexRows[99][0])}`);
           check("browse first 50 rows are unchanged after Load more", eq(names100.slice(0, 50), names50), "first page moved");
+
+          // --- Page forward to the picks page (v95: page 5) ---------------
+          // The New picks live on browse page BROWSE_PAGE, not page 1
+          // (page 1 has no New rows left at v95). Load more until that
+          // page is rendered, then the New badge shows there.
+          for (let p = 3; p <= BROWSE_PAGE; p++) {
+            check(`Load more reaches page ${p}`, (await clickPanelButton("Load more")) === true);
+            check(
+              `browse shows ${p * 50} rows after Load more`,
+              await poll(async () => (await rowCount()) === p * 50, 12, 500),
+              `got ${await rowCount()}`,
+            );
+          }
+          check(
+            `browse page ${BROWSE_PAGE} shows "${BROWSE_NEW[0]}" as "New — not in the book yet"`,
+            (await rowWithStatus(BROWSE_NEW[0], "New — not in the book yet")) === true,
+          );
 
           // --- Selection survives a mode switch -----------------------------
           const selectRow = async (name) =>

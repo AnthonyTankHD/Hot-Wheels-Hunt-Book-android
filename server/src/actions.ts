@@ -2713,7 +2713,7 @@ export const Actions = {
   }),
 
   addCustomCar: defineAction({
-    description: "Adds a casting that is not in the 16,853-car catalog, with a name, details, and tag codes, and returns its key.",
+    description: "Adds a casting that is not in the 21,764-car catalog, with a name, details, and tag codes, and returns its key.",
     request: z.object({
       name: z.string().trim().min(1).max(120),
       details: z.string().max(1000).default(""),
