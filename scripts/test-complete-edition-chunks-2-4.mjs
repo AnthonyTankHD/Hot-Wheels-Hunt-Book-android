@@ -30,12 +30,15 @@
 //      wheels render; search finds them by name and by series).
 //   4. Key check: 0 collisions against the 7,303-key v89 key space,
 //      every key matches the import key pattern.
-//   5. No duplicates: exactly two known same-signature pairs across
+//   5. No duplicates: exactly five known same-signature pairs across
 //      the new rows (two castings of one '67 Camaro ZAMAC release;
 //      one casting's two SKUs of one '99 F-150 SVT Lightning where
 //      the CSV color is blank on one row and the JSON backfills
-//      Black) — documented, not silently dropped, because the chunk
-//      table counts reconcile exactly only with them in.
+//      Black; plus three v99 pairs — a second '67 Camaro pair and a
+//      '58 Corvette Coupe TRIPLE — whose raw names differed and
+//      cleaned onto one name in the v99 name cleanup) — documented,
+//      not silently dropped, because the chunk table counts
+//      reconcile exactly only with them in.
 //
 // Source checks + a small live harness (real server actions against a
 // fresh in-memory SQLite DB, bun:sqlite + drizzle) + a live
@@ -58,6 +61,7 @@ import { drizzle } from "drizzle-orm/bun-sqlite";
 import { Actions } from "../server/src/actions.ts";
 import * as schema from "../server/src/schema.ts";
 import { CATALOG } from "../server/src/catalog.ts";
+import { CLEANUP_TABLE } from "./ce-name-cleanup.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const at = (...p) => join(root, ...p);
@@ -106,7 +110,7 @@ function parseCsv(text) {
   return rows.filter((r) => r.some((c) => c.trim() !== ""));
 }
 
-const STAMP = "v98-2026-12-05-complete-edition-rename";
+const STAMP = "v99-2026-12-05-complete-edition-name-cleanup";
 const strip = (s) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 // Chunk-1 import rows, keyed by key, with details split into segments.
@@ -174,10 +178,21 @@ console.log("keys");
   // ("89388 & 47084", "65867-83"), so the sku part of the pattern
   // allows the source's own spaces, "&", and hyphens.
   const keyRe = /^(?:x[a-z0-9]{8}|[a-z0-9][a-z0-9 &\-]*)(-\d+)?(-\d{4})?$/;
+  // v99: keys are derived from the RAW (pre-cleanup) names — the display
+  // name no longer matches the key prefix for cleaned rows. The pattern
+  // check must use the raw name. A clean name can have several raw names
+  // (79 clean names are fed by 2+ old names) — try each, and always try
+  // the current name itself too (a row whose display name was already
+  // clean has raw == current name).
+  const reverseCleanup = {};
+  for (const [raw, clean] of Object.entries(CLEANUP_TABLE)) (reverseCleanup[clean] ??= []).push(raw);
+  const rawCandidates = (name) => [name, ...(reverseCleanup[name] ?? [])];
   const badPattern = ceNew.filter((r) => {
-    const base = strip(r.name);
-    if (!r.key.startsWith(`${base}-`)) return true;
-    return !keyRe.test(r.key.slice(base.length + 1));
+    return !rawCandidates(r.name).some((raw) => {
+      const base = strip(raw);
+      if (!r.key.startsWith(`${base}-`)) return false;
+      return keyRe.test(r.key.slice(base.length + 1));
+    });
   });
   check("every new import key matches the import key pattern", badPattern.length === 0, JSON.stringify(badPattern.slice(0, 3)));
   const punctuated = ceNew.filter((r) => /[ &]/.test(r.key.slice(strip(r.name).length + 1)));
@@ -214,21 +229,30 @@ console.log("no duplicates");
     if (seen.has(s)) dupes.push([seen.get(s), r]);
     else seen.set(s, r);
   }
-  // Exactly two known same-signature pairs, both documented in the
+  // Exactly five known same-signature pairs, documented in the
   // header: two castings of one '67 Camaro ZAMAC release (R8391 vs
   // DTY99), and one casting's two SKUs of one '99 F-150 SVT Lightning
-  // (HYX37's CSV color is blank, the JSON backfills Black). They are
-  // kept, not dropped — the chunk table counts reconcile exactly
-  // only with them in — and the variant grouping (v90) shows them as
-  // one group card expanding to two variants.
-  // (Pairs are listed in sorted-key order, matching the sorted
-  // comparison below.)
+  // (HYX37's CSV color is blank, the JSON backfills Black). Plus
+  // three v99 pairs: a second '67 Camaro pair (J2836 / L0492 — two
+  // SKUs of one release whose raw names differed and cleaned onto
+  // one name), and a '58 Corvette Coupe TRIPLE — three rows
+  // (65612-92-1, 65715-1, 65867-91-2) whose raw names differed and
+  // cleaned onto one name, so they surface as two pairs sharing the
+  // 65867-91-2 row. They are kept, not dropped — the chunk table
+  // counts reconcile exactly only with them in — and the variant
+  // grouping (v90) shows them as one group card expanding to two
+  // (or three) variants.
+  // (Pairs are listed in encounter order, each pair in sorted-key
+  // order, matching the comparison below.)
   const KNOWN_DUPES = [
     ["67camaro-dty99-1", "67camaro-dwc86-1"],
+    ["67camaro-j2836-1", "67camaro-l0492-1"],
+    ["6561292158corvettecoupe-65612-92-1", "6586791258corvettecoupe-65867-91-2"],
+    ["58corvettecoupe-65715-1", "6586791258corvettecoupe-65867-91-2"],
     ["99fordf150svtlightning-hyx37-1", "99fordf150svtlightning-jbb53-1"],
   ];
   const dupePairs = dupes.map(([a, b]) => [a.key, b.key].sort());
-  check("the only same-signature pairs are the two known ones", JSON.stringify(dupePairs) === JSON.stringify(KNOWN_DUPES), JSON.stringify(dupePairs));
+  check("the only same-signature pairs are the five known ones", JSON.stringify(dupePairs) === JSON.stringify(KNOWN_DUPES), JSON.stringify(dupePairs));
   // Why they did not collapse: the collapse key includes the casting,
   // and the source rows prove it — the Camaro pair are different
   // castings, the F-150 pair share a casting but differ in the CSV
@@ -259,10 +283,10 @@ console.log("no duplicates");
     for (const r of rs) names.set(r.name, (names.get(r.name) ?? 0) + 1);
     return [...names.entries()].filter(([, n]) => n > 1);
   };
-  // Rows sharing a name differ in signature — except the two known
+  // Rows sharing a name differ in signature — except the five known
   // dup-pair names, which share both name and signature.
   const dupNames = new Set(KNOWN_DUPES.flat().map((k) => ceByKey.get(k)?.name).filter(Boolean));
-  check("rows sharing a name differ in signature (146 / 182 / 215 shared names, except the two known dup pairs)", [c2, c3, c4].every((rs) => {
+  check("rows sharing a name differ in signature (135 / 181 / 217 shared names, except the five known dup pairs)", [c2, c3, c4].every((rs) => {
     const shared = sharedCount(rs);
     return shared.every(([n]) => dupNames.has(n) || new Set(rs.filter((r) => r.name === n).map(sig)).size === rs.filter((r) => r.name === n).length);
   }), `${sharedCount(c2).length} / ${sharedCount(c3).length} / ${sharedCount(c4).length} shared names`);

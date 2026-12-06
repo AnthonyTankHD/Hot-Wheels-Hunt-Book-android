@@ -96,21 +96,21 @@ console.log("source: schema + migration 0015");
     MIGRATIONS.length === 15, `got ${MIGRATIONS.length}`);
   check("bundled migrations.ts carries the 0015 index SQL as its last entry",
     has(MIGRATIONS[14] ?? "", "photos_car_key_position_idx") && has(MIGRATIONS[14] ?? "", "targets_month_text_idx"));
-  // The build stamp bump to v98-2026-12-05-complete-edition-rename lives in
+  // The build stamp bump to v99-2026-12-05-complete-edition-name-cleanup lives in
   // client/src/build-stamp.ts, which is outside this slice (frozen
   // for this task) — so this check accepts the current v98 stamp as
   // "bumped" and the v94/v93 stamps as older known values, and fails on
   // anything else.
   const stamp = read(["client", "src", "build-stamp.ts"]);
-  const stamped = stamp.includes('"v98-2026-12-05-complete-edition-rename"')
-    ? "v98-2026-12-05-complete-edition-rename"
+  const stamped = stamp.includes('"v99-2026-12-05-complete-edition-name-cleanup"')
+    ? "v99-2026-12-05-complete-edition-name-cleanup"
     : stamp.includes('"v94-2026-12-03-ce-importer-new-only-filter"')
       ? "v94-2026-12-03-ce-importer-new-only-filter"
       : stamp.includes('"v93-2026-12-03-ce-importer-browse"')
         ? "v93-2026-12-03-ce-importer-browse"
         : "unknown";
   console.log(`  info stamp is ${stamped} (v85 bump is outside this slice)`);
-  check("stamp is a known value (v93/v94 pre-bump or v98-2026-12-05-complete-edition-rename)",
+  check("stamp is a known value (v93/v94 pre-bump or v99-2026-12-05-complete-edition-name-cleanup)",
     stamped !== "unknown", `got ${stamped}`);
 }
 

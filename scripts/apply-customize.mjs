@@ -23,6 +23,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { cleanupName } from "./ce-name-cleanup.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const at = (...p) => join(root, ...p);
@@ -174,7 +175,9 @@ function readCars(name, required) {
     // Leave it blank for new cars; it is made from the name.
     const k = cell("key") || n.toLowerCase().replace(/[^a-z0-9]/g, "");
     if (!k) fail(`customize/${name} line ${line} ("${n}"): could not make a key from this name — add a "key" value`);
-    const car = { n, k, t };
+    // v99 (plan §5.2): the key k was derived from the RAW name above — the
+    // cleanup is a display-only override applied after key derivation.
+    const car = { n: cleanupName(n), k, t };
     const x = cell("details");
     if (x) car.x = x;
     cars.push(car);

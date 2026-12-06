@@ -47,6 +47,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { cleanupName } from "./ce-name-cleanup.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const at = (...p) => join(root, ...p);
@@ -163,7 +164,10 @@ const outRows = collapsed.map(({ rep, count }) => {
   const origin = (extras[rep.oid]?.o ?? "") || "";
   const rarity = RARITY_LABEL[(rep.rarity || "").toLowerCase()] ?? "";
   const seg = SEG_CODE[rep.segment] ?? "";
-  return [castname(rep.title), rep.series, rep.year, color, rep.wheels, origin, rarity, count, seg];
+  // v99 (plan §5.2): post-derivation display-name override — the collapse
+  // key above is computed from the raw castname; only the display name is
+  // cleaned, so the index agrees with the catalog and the csv.
+  return [cleanupName(castname(rep.title)), rep.series, rep.year, color, rep.wheels, origin, rarity, count, seg];
 });
 
 const out = JSON.stringify({ v: 1, rows: outRows });

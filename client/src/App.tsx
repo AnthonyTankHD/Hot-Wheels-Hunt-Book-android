@@ -3379,17 +3379,54 @@ function CarsView(props: {
     [props.all, fullGroupInfo],
   );
 
+  // (v99 perf patch — overhaul plan §6.5 option 1: extend the v96 memo
+  // to the non-A–Z catalog-stable sorts. The series/new/old orders are
+  // pure functions of the catalog, so they are memoized once per
+  // catalog like fullCatalogAz. own/miss depend on the owned set, so
+  // their memos key on props.stateMap and refresh whenever any car
+  // state changes. A typed query no longer re-sorts its hits: `ordered`
+  // derives the filtered order from the memoized full-catalog order
+  // (filtering a sorted list preserves the relative order — exactly
+  // the order a fresh sort would produce), which is O(n) Set lookups
+  // instead of an O(m log m) sort. The worst case was the "20" query
+  // (25,057 matches) in series sort: ~48 ms VM per keystroke before
+  // this patch, ~239 ms at the pessimistic 5x phone factor — over the
+  // 150 ms search grade. Memory: five more full-catalog orders, one
+  // array of 29,706 references each.)
+  const fullCatalogSeries = useMemo(() => sortBySeries(props.all), [props.all]);
+  const fullCatalogNew = useMemo(() => sortByYear(props.all, true), [props.all]);
+  const fullCatalogOld = useMemo(() => sortByYear(props.all, false), [props.all]);
+  const fullCatalogOwn = useMemo(
+    () => sortByOwned(props.all, props.stateMap, true),
+    [props.all, props.stateMap],
+  );
+  const fullCatalogMiss = useMemo(
+    () => sortByOwned(props.all, props.stateMap, false),
+    [props.all, props.stateMap],
+  );
+
+  // Derive a filtered list's order from a memoized full-catalog order.
+  // When the filter yields the whole catalog, that IS the memoized
+  // order (the v96 short-circuit); otherwise the filtered order is the
+  // memoized order with the non-hits dropped — same order a fresh sort
+  // would produce, because filtering preserves relative order.
+  const deriveOrdered = (fullOrder: DisplayCar[]): DisplayCar[] => {
+    if (filtered.length === props.all.length) return fullOrder;
+    const keys = new Set(filtered.map((c) => c.k));
+    return fullOrder.filter((c) => keys.has(c.k));
+  };
+
   const ordered = useMemo(() => {
     if (sort === "az" && filtered.length === props.all.length) return fullCatalogAz;
-    if (sort === "series") return sortBySeries(filtered);
-    if (sort === "new") return sortByYear(filtered, true);
-    if (sort === "old") return sortByYear(filtered, false);
-    if (sort === "own") return sortByOwned(filtered, props.stateMap, true);
-    if (sort === "miss") return sortByOwned(filtered, props.stateMap, false);
+    if (sort === "series") return deriveOrdered(fullCatalogSeries);
+    if (sort === "new") return deriveOrdered(fullCatalogNew);
+    if (sort === "old") return deriveOrdered(fullCatalogOld);
+    if (sort === "own") return deriveOrdered(fullCatalogOwn);
+    if (sort === "miss") return deriveOrdered(fullCatalogMiss);
     return sortAz(filtered);
     // sortAz reads groupInfo, which is a memo over `filtered`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filtered, sort, groupInfo, props.stateMap, fullCatalogAz, props.all]);
+  }, [filtered, sort, groupInfo, props.stateMap, fullCatalogAz, fullCatalogSeries, fullCatalogNew, fullCatalogOld, fullCatalogOwn, fullCatalogMiss, props.all]);
 
   // Collapsed rows for the list: each variant group becomes ONE row
   // (one card) whose members sit under it, in the current sort order;

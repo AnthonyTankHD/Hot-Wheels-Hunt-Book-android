@@ -10,9 +10,10 @@
 //     Shredder (casting HTB31, 1 raw row) but its single collapsed
 //     variant was dropped as already-represented, so 0 Tred Shredder
 //     rows are emitted in chunk 14 — the 6 emitted Tred Shredder
-//     rows all land in chunk 15. The chunk also carries 8 raw-SKU
-//     display-name warts, the same wart class as the 51 already in
-//     v96 — kept as-is, no name cleanup in v97.)
+//     rows all land in chunk 15. (v99: the chunk also carried 8
+//     raw-SKU display-name warts, the same wart class as the 51
+//     already in v96 — the Ship 2 name cleanup cleaned all 8; the
+//     keys are unchanged, see the keys section.)
 //   chunk 15: 287 castings, 1,991 raw = 1,570 collapsed + 421
 //     collapsed-away, 280 already represented, 1,290 new
 //     (Tred Shredder … '98 Subaru Impreza WRX STi; the chunk's last
@@ -92,7 +93,8 @@ import { Database } from "bun:sqlite";
 import { drizzle } from "drizzle-orm/bun-sqlite";
 import { Actions } from "../server/src/actions.ts";
 import * as schema from "../server/src/schema.ts";
-import { CATALOG } from "../server/src/catalog.ts";
+import { CATALOG, FILTERS, GAME_DLC_FILTERS, TAG_LEGEND } from "../server/src/catalog.ts";
+import { CLEANUP_TABLE } from "./ce-name-cleanup.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const at = (...p) => join(root, ...p);
@@ -190,7 +192,7 @@ console.log("source wiring");
   check("final import total: 24,134 new entries over the 5,572 base (29,706 - 5,572)", CATALOG.length - 5572 === 24134, `${CATALOG.length - 5572}`);
   check("gen-complete-edition.mjs derives already-represented from the base catalog, not catalog.ts", has(read(["scripts", "gen-complete-edition.mjs"]), "loadBaseNames") && has(read(["scripts", "gen-complete-edition.mjs"]), "cars.csv") && !/appNames = new Set\(CATALOG\.map/.test(read(["scripts", "gen-complete-edition.mjs"])));
   check("catalog.ts header says 29706-entry literal", has(read(["server", "src", "catalog.ts"]), "29706-entry literal"));
-  check("build stamp is v98-2026-12-05-complete-edition-rename", has(read(["client", "src", "build-stamp.ts"]), "v98-2026-12-05-complete-edition-rename"));
+  check("build stamp is v99-2026-12-05-complete-edition-name-cleanup", has(read(["client", "src", "build-stamp.ts"]), "v99-2026-12-05-complete-edition-name-cleanup"));
   // Boundary accounting: the chunk table's from/to casting names are
   // the first/last groups in sorted order, but a boundary group can
   // emit 0 rows when its variants were already represented. Chunk
@@ -238,29 +240,53 @@ console.log("keys");
   // part of the pattern allows the source's own spaces, "&", commas,
   // hyphens, and underscores.
   const keyRe = /^(?:x[a-z0-9]{8}|[a-z0-9][a-z0-9 &,\-_]*)(-\d+)?(-\d{4})?$/;
+  // v99: keys are derived from the RAW (pre-cleanup) names — the display
+  // name no longer matches the key prefix for cleaned rows ("The Dark
+  // Knight Batmobile" vs key jkw931thedarkknightbatmobile-…). The
+  // pattern check must use the raw name. A clean name can have several
+  // raw names (79 clean names are fed by 2+ old names) — try each, and
+  // always try the current name itself too (a row whose display name
+  // was already clean has raw == current name, e.g. "Track Hammer").
+  const reverseCleanup = {};
+  for (const [raw, clean] of Object.entries(CLEANUP_TABLE)) (reverseCleanup[clean] ??= []).push(raw);
+  const rawCandidates = (name) => [name, ...(reverseCleanup[name] ?? [])];
   const badPattern = ceNew.filter((r) => {
-    const base = strip(r.name);
-    if (!r.key.startsWith(`${base}-`)) return true;
-    return !keyRe.test(r.key.slice(base.length + 1));
+    return !rawCandidates(r.name).some((raw) => {
+      const base = strip(raw);
+      if (!r.key.startsWith(`${base}-`)) return false;
+      return keyRe.test(r.key.slice(base.length + 1));
+    });
   });
   check("every new import key matches the import key pattern", badPattern.length === 0, JSON.stringify(badPattern.slice(0, 3)));
   const punctuated = ceNew.filter((r) => /[ &,]/.test(r.key.slice(strip(r.name).length + 1)));
   check("the six punctuated-sku keys are the Subaru Impreza, the four Taurus Stocker headlights variants, and the VW New Beetle Cup", JSON.stringify(punctuated.map((r) => r.key).sort()) === JSON.stringify(["p6282p77901subaruimpreza-p6282 p7790-1", "bigheadlights2taurusstocker100-big headlights-2", "bigheadlights1taurusstocker100-big headlights-1", "smallheadlights2taurusstocker100-small headlights-2", "smallheadlights1taurusstocker100-small headlights-1", "n3824n15891volkswagennewbeetlecup-n3824 n1589-1"].sort()), JSON.stringify(punctuated.map((r) => r.key)));
-  // The emitted names keep the SKU prefix on those six: the titles
+  // The emitted names kept the SKU prefix on those six in v97: the titles
   // ("P6282 P7790_1 Subaru Impreza", "Big headlights_2 Taurus
   // Stocker (100%)", ...) carry a space inside the SKU token, which
-  // defeats the SKU-prefix strip, so the display name is the whole
-  // title. Display-name warts, kept as-is (no name cleanup in v97 —
-  // same class as the chunk-11 Nerve Hammer wart).
-  check("the punctuated-sku entries keep their raw display names", ceByKey.get("p6282p77901subaruimpreza-p6282 p7790-1")?.name === "P6282 P7790_1 Subaru Impreza" && ceByKey.get("bigheadlights2taurusstocker100-big headlights-2")?.name === "Big headlights_2 Taurus Stocker (100%)" && c14.some((r) => r.key === "p6282p77901subaruimpreza-p6282 p7790-1") && c14.some((r) => r.key === "bigheadlights2taurusstocker100-big headlights-2"), JSON.stringify([ceByKey.get("p6282p77901subaruimpreza-p6282 p7790-1")?.name, ceByKey.get("bigheadlights2taurusstocker100-big headlights-2")?.name]));
+  // defeats the SKU-prefix strip, so the display name was the whole
+  // title. Display-name warts, kept as-is in v97 (same class as the
+  // chunk-11 Nerve Hammer wart) — v99 cleaned them (plan §5): the six
+  // now show their clean names, keys unchanged.
+  check("the punctuated-sku entries show their clean names (v99 cleanup)", ceByKey.get("p6282p77901subaruimpreza-p6282 p7790-1")?.name === "Subaru Impreza" && ceByKey.get("bigheadlights2taurusstocker100-big headlights-2")?.name === "Big Headlights 2 Taurus Stocker (100%)" && c14.some((r) => r.key === "p6282p77901subaruimpreza-p6282 p7790-1") && c14.some((r) => r.key === "bigheadlights2taurusstocker100-big headlights-2"), JSON.stringify([ceByKey.get("p6282p77901subaruimpreza-p6282 p7790-1")?.name, ceByKey.get("bigheadlights2taurusstocker100-big headlights-2")?.name]));
   // The 8 raw-SKU display-name warts: titles whose SKU prefix is
   // underscore-joined to the name ("JKW93_1_The Dark Knight
   // Batmobile", "JKX85_1_SUBARU BRAT", ...), so castname's regex —
   // which needs a space after the prefix — leaves the name raw. Same
-  // wart class as the 51 already in v96; kept as-is, no cleanup.
+  // wart class as the 51 already in v96. v99 cleaned all 8 (plan §5):
+  // zero raw-SKU warts remain, and the 8 keys now carry clean names.
   const warts = ceNew.filter((r) => /^[A-Z0-9]+_\d+_/.test(r.name));
-  check("exactly 8 raw-SKU display-name warts in chunks 14–15 (same class as v96's 51)", warts.length === 8, warts.map((r) => r.name).join(" | "));
-  check("the 8 warts are the Batmobile, Subaru Brat, Track Ripper, Subaru WRX STI, VW SP2, Volvo 850 Estate, Classic Bug, and Twin Mill III", JSON.stringify(warts.map((r) => r.key).sort()) === JSON.stringify(["jkw931thedarkknightbatmobile-jkw93-1", "jkx851subarubrat-jkx85-1", "jjh821trackripper-jjh82-1", "jkx591subaruwrxsti-jkx59-1", "jkx981volkswagensp2-jkx98-1", "jkx931volvo850estate-jkx93-1", "jky351volkswagenclassicbug-jky35-1", "jky511twinmilliii-jky51-1"].sort()), JSON.stringify(warts.map((r) => r.key)));
+  check("zero raw-SKU display-name warts in chunks 14–15 after the v99 cleanup", warts.length === 0, warts.map((r) => r.name).join(" | "));
+  const WART_CLEAN = {
+    "jkw931thedarkknightbatmobile-jkw93-1": "The Dark Knight Batmobile",
+    "jkx851subarubrat-jkx85-1": "Subaru Brat",
+    "jjh821trackripper-jjh82-1": "Track Ripper",
+    "jkx591subaruwrxsti-jkx59-1": "Subaru WRX STI",
+    "jkx981volkswagensp2-jkx98-1": "Volkswagen SP2",
+    "jkx931volvo850estate-jkx93-1": "Volvo 850 Estate",
+    "jky351volkswagenclassicbug-jky35-1": 'Volkswagen "Classic Bug"',
+    "jky511twinmilliii-jky51-1": "Twin Mill III",
+  };
+  check("the 8 former warts now carry clean names (keys unchanged)", Object.entries(WART_CLEAN).every(([key, want]) => ceByKey.get(key)?.name === want), JSON.stringify(Object.entries(WART_CLEAN).filter(([key, want]) => ceByKey.get(key)?.name !== want).map(([key]) => [key, ceByKey.get(key)?.name])));
   const fb = (rs) => rs.filter((r) => /^x[a-z0-9]{8}$/.test(r.key.slice(strip(r.name).length + 1))).length;
   check("the -x<objectID[:8]> fallback counts are 7 / 12 per chunk", fb(c14) === 7 && fb(c15) === 12, `${fb(c14)} / ${fb(c15)}`);
   const catalogKeys = CATALOG.map((c) => c.k);
@@ -453,16 +479,16 @@ console.log("perf patch");
     return decorated.map((d) => d[2]);
   };
   const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
-  const time3 = (fn) => {
+  const time5 = (fn) => {
     const ts = [];
-    for (let i = 0; i < 3; i++) { const t0 = performance.now(); fn(); ts.push(performance.now() - t0); }
+    for (let i = 0; i < 5; i++) { const t0 = performance.now(); fn(); ts.push(performance.now() - t0); }
     return median(ts);
   };
   const oldOrder = [...CATALOG].sort(compareAz).map((c) => c.k);
   const newOrder = sortAz(CATALOG).map((c) => c.k);
   check("decorated A–Z order equals the old compareAz order on all 29,706 cars", eq(oldOrder, newOrder), `${oldOrder.length} vs ${newOrder.length} keys`);
-  const cycleMs = time3(() => sortAz(CATALOG));
-  console.log(`  empty-query A–Z sort (decorated, median of 3): ${cycleMs.toFixed(1)} ms`);
+  const cycleMs = time5(() => sortAz(CATALOG));
+  console.log(`  empty-query A–Z sort (decorated, median of 5): ${cycleMs.toFixed(1)} ms`);
   check("empty-query A–Z sort is under the 150 ms search grade (VM)", cycleMs < 150, `${cycleMs.toFixed(1)} ms`);
   // (v96 perf patch) The full-catalog A–Z order is memoized: the app
   // builds the grouping + A–Z order once per catalog and the
@@ -482,11 +508,11 @@ console.log("perf patch");
   // built above, so sortAz(CATALOG) IS the memoized full-catalog
   // order — the memo just reuses that array instead of rebuilding it.
   const fullAz = sortAz(CATALOG);
-  const memoCycleMs = time3(() => {
+  const memoCycleMs = time5(() => {
     const filtered = CATALOG.filter(() => true);
     return filtered.length === CATALOG.length ? fullAz : sortAz(filtered);
   });
-  console.log(`  empty-query cycle, memoized (median of 3): ${memoCycleMs.toFixed(1)} ms`);
+  console.log(`  empty-query cycle, memoized (median of 5): ${memoCycleMs.toFixed(1)} ms`);
   check("memoized A–Z order equals the old compareAz order on all 29,706 cars", eq(fullAz.map((c) => c.k), oldOrder), `${fullAz.length} vs ${oldOrder.length} keys`);
   check("memoized empty-query cycle is under 10 ms (VM)", memoCycleMs < 10, `${memoCycleMs.toFixed(1)} ms`);
   // (v97 perf patch) The non-A–Z full-list sorts are
@@ -504,7 +530,15 @@ console.log("perf patch");
   // produce the identical order to the old comparators on the real
   // catalog, and every mode's decorated cycle must be under grade.
   check("App.tsx has the v97 sort helpers (sortBySeries / sortByYear / sortByOwned)", has(app, "function sortBySeries(cars: DisplayCar[])") && has(app, "function sortByYear(cars: DisplayCar[], newestFirst: boolean)") && has(app, "function sortByOwned(cars: DisplayCar[], stateMap: Map<string, CarState>, ownedFirst: boolean)"));
-  check("App.tsx ordered uses the v97 sort helpers", has(app, 'if (sort === "series") return sortBySeries(filtered);') && has(app, 'if (sort === "new") return sortByYear(filtered, true);') && has(app, 'if (sort === "old") return sortByYear(filtered, false);') && has(app, 'if (sort === "own") return sortByOwned(filtered, props.stateMap, true);') && has(app, 'if (sort === "miss") return sortByOwned(filtered, props.stateMap, false);'));
+  // v99 (overhaul plan §6.5 option 1): `ordered` no longer calls the
+  // v97 helpers on the filtered list — it derives the filtered order
+  // from memoized full-catalog orders (fullCatalogSeries / New / Old /
+  // Own / Miss), so a typed query pays O(n) Set lookups instead of an
+  // O(m log m) sort of its hits. The helpers themselves are unchanged
+  // (they build the memos now), and own/miss memos key on stateMap.
+  check("App.tsx has the v99 full-catalog memos (series/new/old/own/miss)", has(app, "const fullCatalogSeries = useMemo(() => sortBySeries(props.all), [props.all]);") && has(app, "const fullCatalogNew = useMemo(() => sortByYear(props.all, true), [props.all]);") && has(app, "const fullCatalogOld = useMemo(() => sortByYear(props.all, false), [props.all]);") && has(app, "const fullCatalogOwn = useMemo(") && has(app, "const fullCatalogMiss = useMemo("));
+  check("App.tsx own/miss memos key on stateMap", has(app, "[props.all, props.stateMap],") && has(app, "sortByOwned(props.all, props.stateMap, true)") && has(app, "sortByOwned(props.all, props.stateMap, false)"));
+  check("App.tsx ordered derives filtered orders from the memos", has(app, 'if (sort === "series") return deriveOrdered(fullCatalogSeries);') && has(app, 'if (sort === "new") return deriveOrdered(fullCatalogNew);') && has(app, 'if (sort === "old") return deriveOrdered(fullCatalogOld);') && has(app, 'if (sort === "own") return deriveOrdered(fullCatalogOwn);') && has(app, 'if (sort === "miss") return deriveOrdered(fullCatalogMiss);'));
   check("App.tsx no longer sorts series/new/old/own/miss with inline comparators", !/\[...filtered\]\.sort\(\(a, b\) =>/.test(app));
   {
     // App's seriesRank / carYear (App.tsx:399,505), replicated exactly.
@@ -562,10 +596,165 @@ console.log("perf patch");
       const oldKeys = [...CATALOG].sort(oldCmps[mode]).map((c) => c.k);
       const newKeys = newSorts[mode](CATALOG).map((c) => c.k);
       check(`decorated "${mode}" order equals the old comparator order on all 29,706 cars`, eq(oldKeys, newKeys), `${oldKeys.length} vs ${newKeys.length} keys`);
-      const ms = time3(() => newSorts[mode](CATALOG));
-      console.log(`  empty-query sort "${mode}" (decorated, median of 3): ${ms.toFixed(1)} ms VM | phone est 3x: ${(ms * 3).toFixed(0)} ms, 5x: ${(ms * 5).toFixed(0)} ms`);
+      const ms = time5(() => newSorts[mode](CATALOG));
+      console.log(`  empty-query sort "${mode}" (decorated, median of 5): ${ms.toFixed(1)} ms VM | phone est 3x: ${(ms * 3).toFixed(0)} ms, 5x: ${(ms * 5).toFixed(0)} ms`);
       check(`decorated "${mode}" cycle is under the 150 ms search grade at the pessimistic 5x phone factor (VM)`, ms * 5 < 150, `${ms.toFixed(1)} ms VM -> ${(ms * 5).toFixed(0)} ms at 5x`);
     }
+  }
+}
+
+// --- typed-query cycles at 29,706 (v99 / overhaul plan §6.4) ----------------
+// The unmeasured worst case: "20" in series sort. The plan's probe said
+// 24,729 matches; the app's REAL haystack (name + details + tag-legend
+// labels + filter labels + DLC labels, App.tsx carSearchHaystack — the
+// year legend adds e.g. "2020" for a 2020-tagged car) matches 25,057 on
+// this catalog, so 25,057 is the worst case measured here. The cycle is
+// the app's per-keystroke work with the actual memo path: filter over
+// the WARM haystack cache + fresh buildGroupInfo(filtered) + derive
+// from the memoized full-catalog series order (v99, plan §6.5 option 1)
+// + the search auto-expand pass. Medians of 5.
+console.log("typed-query cycles (series sort, median of 5)");
+{
+  const median5 = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+  const time5 = (fn) => {
+    const ts = [];
+    for (let i = 0; i < 5; i++) { const t0 = performance.now(); fn(); ts.push(performance.now() - t0); }
+    return median5(ts);
+  };
+  // carSearchHaystack + carMatchesFilter, replicated exactly from App.tsx.
+  const FILTER_LABEL_BY_CODE = new Map(FILTERS);
+  const carMatchesFilter = (car, code) => { for (const ch of code) if (!car.t.includes(ch)) return false; return true; };
+  const haystackOf = (car) => {
+    const parts = [car.n, car.x ?? ""];
+    for (const ch of car.t) {
+      const leg = TAG_LEGEND[ch];
+      if (leg) parts.push(leg[0]);
+      const fl = FILTER_LABEL_BY_CODE.get(ch);
+      if (fl) parts.push(fl);
+    }
+    for (const dlcCode of Object.values(GAME_DLC_FILTERS)) {
+      if (carMatchesFilter(car, dlcCode)) {
+        const dlcLabel = FILTER_LABEL_BY_CODE.get(dlcCode);
+        if (dlcLabel) parts.push(dlcLabel);
+      }
+    }
+    return parts.join(" ").toLowerCase();
+  };
+  // Grouping + series sort, same shapes as the A–Z / v97 blocks above.
+  const squash = (s) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const castingBase = (n) => n.replace(/^(19|20)\d\d\s+/, "").replace(/\s*\([^)]*\)\s*$/, "").replace(/\s+(II|III|IV|V|2|3|4|5)$/, "");
+  const gkCache = new Map();
+  const gk = (n) => { let k = gkCache.get(n); if (k === undefined) { k = squash(castingBase(n)); gkCache.set(n, k); } return k; };
+  const skCache = new Map();
+  const sk = (n) => { let k = skCache.get(n); if (k === undefined) { k = n.replace(/^[^A-Za-z0-9]+/, "").toLowerCase(); skCache.set(n, k); } return k; };
+  const buildGroupInfo = (cars) => {
+    const byGroup = new Map();
+    for (const car of cars) {
+      const key = gk(car.n);
+      const m = byGroup.get(key) ?? [];
+      m.push(car);
+      byGroup.set(key, m);
+    }
+    const info = new Map();
+    for (const members of byGroup.values()) {
+      if (members.length < 2) continue;
+      let shortest = members[0];
+      for (let i = 1; i < members.length; i++) {
+        const m = members[i];
+        if (m.n.length < shortest.n.length) shortest = m;
+      }
+      const base = castingBase(shortest.n);
+      for (const m of members) info.set(m.k, { base, size: members.length });
+    }
+    return info;
+  };
+  const YEAR_CODES = "abcdefghijklm".split("");
+  const carYear = (tags) => {
+    for (const code of YEAR_CODES) if (tags.includes(code)) return 2015 + YEAR_CODES.indexOf(code);
+    return null;
+  };
+  const seriesRank = (car) => {
+    const t = car.t;
+    if (t.includes("1")) return [0, 0];
+    if (t.includes("2")) return [1, 0];
+    if (t.includes("R")) return [2, 0];
+    if (t.includes("D")) return [3, 0];
+    const year = carYear(t);
+    if (year !== null) return [4, year];
+    if (t.includes("S")) return [5, 0];
+    if (t.includes("F")) return [6, 0];
+    if (t.includes("X")) return [7, 0];
+    return [8, 0];
+  };
+  const sortBySeries = (cars) => {
+    const d = cars.map((car) => { const [r, y] = seriesRank(car); return [r, y, sk(car.n), car]; });
+    d.sort((a, b) => a[0] - b[0] || a[1] - b[1] || (a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0));
+    return d.map((x) => x[3]);
+  };
+
+  // Haystack cold build: every car's haystack built once, fresh cache.
+  // (The app builds them lazily per car and caches in a WeakMap, so this
+  // one-time cost is spread across the first searches, not paid per keystroke.)
+  const tCold0 = performance.now();
+  const haystacks = CATALOG.map(haystackOf);
+  const coldMs = performance.now() - tCold0;
+  console.log(`  haystack cold build (all 29,706 cars, one pass): ${coldMs.toFixed(1)} ms`);
+  check("haystack cold build is under 150 ms (VM)", coldMs < 150, `${coldMs.toFixed(1)} ms`);
+
+  // Known-set build: the importer's "Already in catalog" set
+  // (CeImportPanel.tsx:70 — new Set(CATALOG.map(c => squash(c.n)))).
+  let knownSize = 0;
+  const knownMs = time5(() => {
+    const known = new Set(CATALOG.map((c) => squash(c.n)));
+    knownSize = known.size;
+    return known;
+  });
+  console.log(`  known-set build (median of 5): ${knownMs.toFixed(1)} ms | ${knownSize} distinct squashed names`);
+  check("known-set build is under 150 ms (VM)", knownMs < 150, `${knownMs.toFixed(1)} ms`);
+  check("known-set has 5,946 distinct squashed names", knownSize === 5946, `got ${knownSize}`);
+
+  // Typed-query cycles in series sort (the worst-case mode).
+  // v99: the app derives the filtered order from the memoized
+  // full-catalog series order (fullCatalogSeries, plan §6.5 option 1)
+  // instead of re-sorting the hits — the memo is built once, outside
+  // the timed cycle, exactly like the app's useMemo. Before the patch
+  // this cycle was a fresh sortBySeries(filtered) per keystroke.
+  const fullSeries = sortBySeries(CATALOG);
+  const deriveOrdered = (filtered) => {
+    const keys = new Set(filtered.map((c) => c.k));
+    return fullSeries.filter((c) => keys.has(c.k));
+  };
+  // Deriving preserves the order exactly (filtering a sorted list).
+  const twentyFiltered = CATALOG.filter((c, i) => haystacks[i].includes("20"));
+  check("derive-from-memo order equals the fresh series sort on the 25,057 \"20\" hits",
+    JSON.stringify(deriveOrdered(twentyFiltered).map((c) => c.k)) === JSON.stringify(sortBySeries(twentyFiltered).map((c) => c.k)));
+  const cycleFor = (q) => {
+    const idxs = [];
+    for (let i = 0; i < CATALOG.length; i++) if (haystacks[i].includes(q)) idxs.push(i);
+    const filtered = idxs.map((i) => CATALOG[i]);
+    const groupInfo = buildGroupInfo(filtered);
+    const ordered = deriveOrdered(filtered);
+    // Search auto-expand pass (App.tsx searchExpandedGroups): one pass
+    // over the filtered list. (Every filtered car already passed the
+    // haystack check, so the app's re-check inside the pass is a no-op
+    // here — same resulting set.)
+    const sq = squash(q);
+    const expanded = new Set();
+    for (const car of filtered) {
+      const g = groupInfo.get(car.k);
+      if (!g) continue;
+      if (sq && squash(g.base).includes(sq)) continue;
+      expanded.add(gk(car.n));
+    }
+    return { filtered, ordered, expanded };
+  };
+  const hitCount = (q) => CATALOG.filter((c, i) => haystacks[i].includes(q)).length;
+  check('"20" matches 25,057 cars (the worst case; plan probe said 24,729)', hitCount("20") === 25057, `got ${hitCount("20")}`);
+  for (const q of ["mustang", "porsche", "1968 original sixteen", "20"]) {
+    const n = hitCount(q);
+    const ms = time5(() => cycleFor(q));
+    console.log(`  typed query "${q}" (${n.toLocaleString()} matches) in series sort (median of 5): ${ms.toFixed(1)} ms VM | phone est 3x: ${(ms * 3).toFixed(0)} ms, 5x: ${(ms * 5).toFixed(0)} ms`);
+    check(`typed query "${q}" in series sort is under the 150 ms search grade at the pessimistic 5x phone factor (VM)`, ms * 5 < 150, `${ms.toFixed(1)} ms VM -> ${(ms * 5).toFixed(0)} ms at 5x`);
   }
 }
 
@@ -1008,7 +1197,7 @@ const SEED_HTML = `<!doctype html><html><head><title>seeding</title></head><body
 
           // Search feel at 29,706 (headless Chromium in this VM — a
           // phone WebView is typically 3–5x slower at this string work).
-          const feelQueries = ["mustang", "porsche", "1968 original sixteen"];
+          const feelQueries = ["mustang", "porsche", "1968 original sixteen", "20"];
           const feelTimes = [];
           for (const q of feelQueries) {
             const ms = await timedSearch(q);

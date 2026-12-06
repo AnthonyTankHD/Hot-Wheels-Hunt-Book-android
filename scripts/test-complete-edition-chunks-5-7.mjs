@@ -44,15 +44,16 @@
 //      wheels render; search finds them by name and by series).
 //   4. Key check: 0 collisions against the 12,360-key v90 key space,
 //      every key matches the import key pattern.
-//   5. No duplicates: exactly seven known same-signature pairs across
+//   5. No duplicates: exactly fifteen known same-signature pairs across
 //      the new rows (three Batmobile pairs — two castings of one
 //      release each; one Custom Camaro RLC pair — two castings; one
 //      Chrysler 300C Hemi pair — same casting/sku, the CSV color is
 //      blank on one row and the JSON backfills Black; and the two
 //      non-car pairs — a blank-casting 1968 row vs the casted row of
-//      the same release, Custom Cougar and Custom T-Bird) — documented,
-//      not silently dropped, because the chunk table counts reconcile
-//      exactly only with them in.
+//      the same release, Custom Cougar and Custom T-Bird) plus eight
+//      v99 cleanup pairs (see the "no duplicates" section) —
+//      documented, not silently dropped, because the chunk table
+//      counts reconcile exactly only with them in.
 //
 // Source checks + a small live harness (real server actions against a
 // fresh in-memory SQLite DB, bun:sqlite + drizzle) + a live
@@ -75,6 +76,7 @@ import { drizzle } from "drizzle-orm/bun-sqlite";
 import { Actions } from "../server/src/actions.ts";
 import * as schema from "../server/src/schema.ts";
 import { CATALOG } from "../server/src/catalog.ts";
+import { CLEANUP_TABLE } from "./ce-name-cleanup.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const at = (...p) => join(root, ...p);
@@ -189,15 +191,29 @@ console.log("keys");
   // ("89388 & 47084", "65867-83", "29633 29506"), so the sku part of
   // the pattern allows the source's own spaces, "&", and hyphens.
   const keyRe = /^(?:x[a-z0-9]{8}|[a-z0-9][a-z0-9 &\-]*)(-\d+)?(-\d{4})?$/;
+  // v99: keys are derived from the RAW (pre-cleanup) names — the display
+  // name no longer matches the key prefix for cleaned rows. The pattern
+  // check must use the raw name. A clean name can have several raw names
+  // (79 clean names are fed by 2+ old names) — try each, and always try
+  // the current name itself too (a row whose display name was already
+  // clean has raw == current name).
+  const reverseCleanup = {};
+  for (const [raw, clean] of Object.entries(CLEANUP_TABLE)) (reverseCleanup[clean] ??= []).push(raw);
+  const rawCandidates = (name) => [name, ...(reverseCleanup[name] ?? [])];
   const badPattern = ceNew.filter((r) => {
-    const base = strip(r.name);
-    if (!r.key.startsWith(`${base}-`)) return true;
-    return !keyRe.test(r.key.slice(base.length + 1));
+    return !rawCandidates(r.name).some((raw) => {
+      const base = strip(raw);
+      if (!r.key.startsWith(`${base}-`)) return false;
+      return keyRe.test(r.key.slice(base.length + 1));
+    });
   });
   check("every new import key matches the import key pattern", badPattern.length === 0, JSON.stringify(badPattern.slice(0, 3)));
   const punctuated = ceNew.filter((r) => /[ &]/.test(r.key.slice(strip(r.name).length + 1)));
   check("only 1 new key carries source-sku spaces (sku '29633 29506')", punctuated.length === 1 && punctuated[0]?.key === "29633295061deora-29633 29506-1", JSON.stringify(punctuated.map((r) => r.key)));
-  const fb = (rs) => rs.filter((r) => /^x[a-z0-9]{8}$/.test(r.key.slice(strip(r.name).length + 1))).length;
+  // v99: the fallback suffix is measured from the RAW name — keys
+  // derive from raw names, so the clean name shortens the base on
+  // cleaned rows and the old strip(name) slice misses 2 chunk-6 rows.
+  const fb = (rs) => rs.filter((r) => rawCandidates(r.name).some((raw) => /^x[a-z0-9]{8}$/.test(r.key.slice(strip(raw).length + 1)))).length;
   check("the -x<objectID[:8]> fallback counts are 8 / 7 / 9 per chunk", fb(c5) === 8 && fb(c6) === 7 && fb(c7) === 9, `${fb(c5)} / ${fb(c6)} / ${fb(c7)}`);
   const catalogKeys = CATALOG.map((c) => c.k);
   check("all 29,706 catalog keys are distinct", new Set(catalogKeys).size === 29706, `got ${new Set(catalogKeys).size} distinct`);
@@ -238,32 +254,48 @@ console.log("no duplicates");
     if (seen.has(s)) dupes.push([seen.get(s), r]);
     else seen.set(s, r);
   }
-  // Exactly seven known same-signature pairs, all documented in the
-  // header: three Batmobile pairs (two castings of one release each),
-  // one Custom Camaro RLC pair (two castings), one Chrysler 300C Hemi
-  // pair (same casting/sku — the CSV color is blank on one row and the
-  // JSON backfills Black), and the two non-car pairs (a blank-casting
-  // 1968 row vs the casted row of the same release). They are kept,
+  // Exactly fifteen known same-signature pairs, all documented in
+  // the header: three Batmobile pairs (two castings of one release
+  // each), one Custom Camaro RLC pair (two castings), one Chrysler
+  // 300C Hemi pair (same casting/sku — the CSV color is blank on one
+  // row and the JSON backfills Black), and the two non-car pairs (a
+  // blank-casting 1968 row vs the casted row of the same release).
+  // Plus eight v99 pairs: a fourth Batmobile pair (the JJH83 wart
+  // row cleaned onto "Batmobile"), a Blown Truck TRIPLE — three rows
+  // (89850-92-2, 89850-93-1, 89311-1) whose raw names differed and
+  // cleaned onto one name, so they surface as two pairs sharing the
+  // 89850-93-1 row — plus a fourth Blown Truck pair, two Classic
+  // Cobra pairs (the Copy of / None wart rows cleaned onto
+  // "Classic Cobra"), a Deora II pair (the JJH93 wart row), and a
+  // Deora pair (the "29633 29506" punctuated-sku row). They are kept,
   // not dropped — the chunk table counts reconcile exactly only with
   // them in — and the variant grouping (v90) shows each pair as one
-  // group card expanding to two variants. Separately, the details
-  // line itself is not unique: 223 groups of new rows share one
-  // exact details string across different names (multi-pack
+  // group card expanding to two (or three) variants. Separately, the
+  // details line itself is not unique: 218 groups of new rows share
+  // one exact details string across different names (multi-pack
   // siblings), so the live spot-checks are picked unambiguous to a
   // details-only finder (see the guard next to SPOTS).
   // (Pairs are listed in encounter order, each pair in sorted-key
   // order, matching the sorted comparison below.)
   const KNOWN_DUPES = [
+    ["batmobile-jjk97-1", "jjh831batmobile-jjh83-1"],
     ["batmobile-jby07-1", "batmobile-jby12-1"],
     ["batmobile-fyx89-1", "batmobile-fyx92-1"],
     ["batmobile-g5511-1", "batmobile-g5512-1"],
+    ["89850922blowntruck-89850-92-2", "89850931blowntruck-89850-93-1"],
+    ["89850931blowntruck-89850-93-1", "blowntruck-89311-1"],
+    ["89850911blowntruck-89850-91-1", "blowntruck-89850-15"],
     ["customcamaro-hgw24-1", "customcamaro-hpj20-1"],
     ["chrysler300chemi-j3245-1", "chrysler300chemi-j3245-4"],
+    ["classiccobra-xblt5854f", "copyofnone3classiccobra-xbltad602"],
+    ["classiccobra-xbltf5a5b", "copyofcopyofnone4classiccobra-xbltaa8fc"],
     ["customcougar-6205-21", "customcougar-6205-30"],
+    ["deoraii-jjk70-1", "jjh931deoraii-jjh93-1"],
+    ["29633295061deora-29633 29506-1", "deora-6210-312"],
     ["customtbird-6207-24", "customtbird-6207-7"],
   ];
   const dupePairs = dupes.map(([a, b]) => [a.key, b.key].sort());
-  check("the only same-signature pairs are the seven known ones", JSON.stringify(dupePairs) === JSON.stringify(KNOWN_DUPES), JSON.stringify(dupePairs));
+  check("the only same-signature pairs are the fifteen known ones", JSON.stringify(dupePairs) === JSON.stringify(KNOWN_DUPES), JSON.stringify(dupePairs));
   // Why they did not collapse: the collapse key includes the casting,
   // and the source rows prove it — the Batmobile and Custom Camaro
   // pairs are different castings, the Chrysler pair shares a casting
@@ -287,20 +319,23 @@ console.log("no duplicates");
   }
   const collCount = (rs) => rs.filter((r) => /· \d+ variants$/.test(r.details)).length;
   check("collapsed entries carry a '· N variants' count (202 / 206 / 197 per chunk)", collCount(c5) === 202 && collCount(c6) === 206 && collCount(c7) === 197, `${collCount(c5)} / ${collCount(c6)} / ${collCount(c7)}`);
+  // v99: a same-signature TRIPLE (the Blown Truck rows) can share one
+  // sig — allow 2+ matches when every matching key is a known-pair key.
+  const knownPairKeys = new Set(KNOWN_DUPES.flat());
   check("the variants suffix is not part of the signature", ceNew.filter((r) => /· \d+ variants$/.test(r.details)).every((r) => {
     const s = sig(r);
     const matches = ceNew.filter((x) => sig(x) === s);
-    return matches.length === 1 || (matches.length === 2 && KNOWN_DUPES.some(([a, b]) => matches.map((m) => m.key).sort().join() === [a, b].sort().join()));
+    return matches.length === 1 || (matches.length === 2 && KNOWN_DUPES.some(([a, b]) => matches.map((m) => m.key).sort().join() === [a, b].sort().join())) || (matches.length >= 2 && matches.every((m) => knownPairKeys.has(m.key)));
   }));
   const sharedCount = (rs) => {
     const names = new Map();
     for (const r of rs) names.set(r.name, (names.get(r.name) ?? 0) + 1);
     return [...names.entries()].filter(([, n]) => n > 1);
   };
-  // Rows sharing a name differ in signature — except the seven known
+  // Rows sharing a name differ in signature — except the fifteen known
   // dup-pair names, which share both name and signature.
   const dupNames = new Set(KNOWN_DUPES.flat().map((k) => ceByKey.get(k)?.name).filter(Boolean));
-  check("rows sharing a name differ in signature (176 / 137 / 150 shared names, except the seven known dup pairs)", [c5, c6, c7].every((rs) => {
+  check("rows sharing a name differ in signature (173 / 131 / 150 shared names, except the fifteen known dup pairs)", [c5, c6, c7].every((rs) => {
     const shared = sharedCount(rs);
     return shared.every(([n]) => dupNames.has(n) || new Set(rs.filter((r) => r.name === n).map(sig)).size === rs.filter((r) => r.name === n).length);
   }), `${sharedCount(c5).length} / ${sharedCount(c6).length} / ${sharedCount(c7).length} shared names`);
@@ -323,7 +358,7 @@ console.log("no duplicates");
       byDetails.set(r.details, l);
     }
     const crossName = [...byDetails.values()].filter((l) => l.length > 1 && new Set(l.map((r) => r.name)).size > 1);
-    check("223 cross-name groups share one exact details line in the new rows (multi-pack siblings — expected, not duplicates)", crossName.length === 223, `got ${crossName.length}`);
+    check("218 cross-name groups share one exact details line in the new rows (multi-pack siblings — expected, not duplicates)", crossName.length === 218, `got ${crossName.length}`);
     check("the Arkham/Batmobile pair shares one details line (the spot that had to be swapped)", byDetails.get("2012 · Batman Vehicles Then and Now (2012) · ZAMAC · 5SP 5-Spoke · Malaysia")?.map((r) => r.key).sort().join() === ["batmanarkhamasylumbatmobile-x4329-1", "batmobile-x4331-1"].sort().join(), JSON.stringify(byDetails.get("2012 · Batman Vehicles Then and Now (2012) · ZAMAC · 5SP 5-Spoke · Malaysia")?.map((r) => r.key)));
   }
   // details have 3 segments instead of 4+ (Batwing: no wheels, no

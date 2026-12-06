@@ -72,6 +72,7 @@ import { drizzle } from "drizzle-orm/bun-sqlite";
 import { Actions } from "../server/src/actions.ts";
 import * as schema from "../server/src/schema.ts";
 import { CATALOG } from "../server/src/catalog.ts";
+import { CLEANUP_TABLE } from "./ce-name-cleanup.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const at = (...p) => join(root, ...p);
@@ -169,7 +170,7 @@ console.log("source wiring");
   check("chunks 8–10 new entries sum to 4,911", t8.new_entries + t9.new_entries + t10.new_entries === 4911, `${t8.new_entries + t9.new_entries + t10.new_entries}`);
   check("gen-complete-edition.mjs derives already-represented from the base catalog, not catalog.ts", has(read(["scripts", "gen-complete-edition.mjs"]), "loadBaseNames") && has(read(["scripts", "gen-complete-edition.mjs"]), "cars.csv") && !/appNames = new Set\(CATALOG\.map/.test(read(["scripts", "gen-complete-edition.mjs"])));
   check("catalog.ts header says 29706-entry literal", has(read(["server", "src", "catalog.ts"]), "29706-entry literal"));
-  check("build stamp is v98-2026-12-05-complete-edition-rename", has(read(["client", "src", "build-stamp.ts"]), "v98-2026-12-05-complete-edition-rename"));
+  check("build stamp is v99-2026-12-05-complete-edition-name-cleanup", has(read(["client", "src", "build-stamp.ts"]), "v99-2026-12-05-complete-edition-name-cleanup"));
 }
 
 // --- keys: pattern + distinctness + no collisions ---------------------------
@@ -189,10 +190,21 @@ console.log("keys");
   // "29633 29506" on earlier chunks), so the sku part of the pattern
   // allows the source's own spaces, "&", hyphens, and underscores.
   const keyRe = /^(?:x[a-z0-9]{8}|[a-z0-9][a-z0-9 &\-_]*)(-\d+)?(-\d{4})?$/;
+  // v99: keys are derived from the RAW (pre-cleanup) names — the display
+  // name no longer matches the key prefix for cleaned rows. The pattern
+  // check must use the raw name. A clean name can have several raw names
+  // (79 clean names are fed by 2+ old names) — try each, and always try
+  // the current name itself too (a row whose display name was already
+  // clean has raw == current name).
+  const reverseCleanup = {};
+  for (const [raw, clean] of Object.entries(CLEANUP_TABLE)) (reverseCleanup[clean] ??= []).push(raw);
+  const rawCandidates = (name) => [name, ...(reverseCleanup[name] ?? [])];
   const badPattern = ceNew.filter((r) => {
-    const base = strip(r.name);
-    if (!r.key.startsWith(`${base}-`)) return true;
-    return !keyRe.test(r.key.slice(base.length + 1));
+    return !rawCandidates(r.name).some((raw) => {
+      const base = strip(raw);
+      if (!r.key.startsWith(`${base}-`)) return false;
+      return keyRe.test(r.key.slice(base.length + 1));
+    });
   });
   check("every new import key matches the import key pattern", badPattern.length === 0, JSON.stringify(badPattern.slice(0, 3)));
   const punctuated = ceNew.filter((r) => /[ &]/.test(r.key.slice(strip(r.name).length + 1)));

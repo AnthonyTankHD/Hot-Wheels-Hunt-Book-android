@@ -46,6 +46,10 @@
 //     already has is dropped — the existing entry represents that casting.
 //   - Keys: strip(name)-sku-titlevariation, "-year" tiebreaker, "-x<objectID[:8]>"
 //     fallback for rows with no sku. Existing keys NEVER change.
+//   - Name cleanup (v99, plan §5.2): the emitted display name is overridden
+//     via scripts/ce-name-cleanup-table.json AFTER candidateKey() — the key
+//     is derived from the raw castname and never changes. The same table is
+//     applied in gen-complete-edition-index.mjs and apply-customize.mjs.
 //   - QA test rows (QA_Playground) are chunked (they land in chunk 12) but
 //     NEVER emitted. Non-car die-cast rows (starships, planes, R/C) ARE
 //     included (decision 3).
@@ -60,6 +64,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CATALOG } from "../server/src/catalog.ts";
+import { cleanupName } from "./ce-name-cleanup.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const at = (...p) => join(root, ...p);
@@ -362,7 +367,10 @@ for (const n of wantChunks) {
     }
     if (!rep.casting) nonCar++;
     outRows.push({
-      name: castname(rep.title),
+      // v99 (plan §5.2): post-derivation display-name override. The key
+      // (candidateKey, below) is derived from the RAW castname and never
+      // changes; only the display name is cleaned.
+      name: cleanupName(castname(rep.title)),
       tags: tagsFor(rep),
       details: detailsFor(rep, count),
       key: candidateKey(rep),

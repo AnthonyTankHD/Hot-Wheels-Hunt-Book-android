@@ -49,10 +49,11 @@
 //      on duplicates anyway).
 //   5. No duplicates: no two entries in the chunk share a display
 //      signature (name, casting, series, year, color, wheels) —
-//      except the three KNOWN same-signature pairs, which are
-//      genuinely different castings sharing every displayed field
-//      (two in chunk 11, one spanning chunks 11–12 — see the
-//      "no duplicates" section).
+//      except the eleven KNOWN same-signature pairs (three original
+//      plus eight v99 cleanup pairs — see the "no duplicates"
+//      section), which are genuinely different castings sharing
+//      every displayed field (two in chunk 11, one spanning
+//      chunks 11–12, and the eight v99 pairs).
 //   6. Search feel at 29,706: the live section types a query and
 //      reports the wall time until the filtered list settles (printed,
 //      not graded — the phone estimate is what the ship report judges).
@@ -81,6 +82,7 @@ import { drizzle } from "drizzle-orm/bun-sqlite";
 import { Actions } from "../server/src/actions.ts";
 import * as schema from "../server/src/schema.ts";
 import { CATALOG } from "../server/src/catalog.ts";
+import { CLEANUP_TABLE } from "./ce-name-cleanup.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const at = (...p) => join(root, ...p);
@@ -185,7 +187,7 @@ console.log("source wiring");
   check("chunks 11–13 emitted new entries sum to 5,080 (table total minus the 2 QA rows)", ceNew.length === 5080, `${ceNew.length}`);
   check("gen-complete-edition.mjs derives already-represented from the base catalog, not catalog.ts", has(read(["scripts", "gen-complete-edition.mjs"]), "loadBaseNames") && has(read(["scripts", "gen-complete-edition.mjs"]), "cars.csv") && !/appNames = new Set\(CATALOG\.map/.test(read(["scripts", "gen-complete-edition.mjs"])));
   check("catalog.ts header says 29706-entry literal", has(read(["server", "src", "catalog.ts"]), "29706-entry literal"));
-  check("build stamp is v98-2026-12-05-complete-edition-rename", has(read(["client", "src", "build-stamp.ts"]), "v98-2026-12-05-complete-edition-rename"));
+  check("build stamp is v99-2026-12-05-complete-edition-name-cleanup", has(read(["client", "src", "build-stamp.ts"]), "v99-2026-12-05-complete-edition-name-cleanup"));
 }
 
 // --- keys: pattern + distinctness + no collisions ---------------------------
@@ -206,20 +208,35 @@ console.log("keys");
   // Nerve Hammer), so the sku part of the pattern allows the source's
   // own spaces, "&", commas, hyphens, and underscores.
   const keyRe = /^(?:x[a-z0-9]{8}|[a-z0-9][a-z0-9 &,\-_]*)(-\d+)?(-\d{4})?$/;
+  // v99: keys are derived from the RAW (pre-cleanup) names — the display
+  // name no longer matches the key prefix for cleaned rows. The pattern
+  // check must use the raw name. A clean name can have several raw names
+  // (79 clean names are fed by 2+ old names) — try each, and always try
+  // the current name itself too (a row whose display name was already
+  // clean has raw == current name).
+  const reverseCleanup = {};
+  for (const [raw, clean] of Object.entries(CLEANUP_TABLE)) (reverseCleanup[clean] ??= []).push(raw);
+  const rawCandidates = (name) => [name, ...(reverseCleanup[name] ?? [])];
   const badPattern = ceNew.filter((r) => {
-    const base = strip(r.name);
-    if (!r.key.startsWith(`${base}-`)) return true;
-    return !keyRe.test(r.key.slice(base.length + 1));
+    return !rawCandidates(r.name).some((raw) => {
+      const base = strip(raw);
+      if (!r.key.startsWith(`${base}-`)) return false;
+      return keyRe.test(r.key.slice(base.length + 1));
+    });
   });
   check("every new import key matches the import key pattern", badPattern.length === 0, JSON.stringify(badPattern.slice(0, 3)));
   const punctuated = ceNew.filter((r) => /[ &,]/.test(r.key.slice(strip(r.name).length + 1)));
   check("the one punctuated-sku key is the Nerve Hammer (source sku GHD50, DTY11)", punctuated.length === 1 && punctuated[0].key === "ghd50dty111nervehammer-ghd50, dty11-1", JSON.stringify(punctuated.map((r) => r.key)));
-  // The emitted name keeps the SKU prefix: the title is
+  // The emitted name kept the SKU prefix in v96: the title is
   // "GHD50, DTY11_1 Nerve Hammer" and the ", " in the SKU token
-  // defeats the SKU-prefix strip, so the display name is the whole
-  // title. Display-name wart, kept as-is (no name cleanup in v96).
-  check("the Nerve Hammer key is the chunk-11 Nerve Hammer entry", ceByKey.get("ghd50dty111nervehammer-ghd50, dty11-1")?.name === "GHD50, DTY11_1 Nerve Hammer" && c11.some((r) => r.key === "ghd50dty111nervehammer-ghd50, dty11-1"), ceByKey.get("ghd50dty111nervehammer-ghd50, dty11-1")?.name ?? "missing");
-  const fb = (rs) => rs.filter((r) => /^x[a-z0-9]{8}$/.test(r.key.slice(strip(r.name).length + 1))).length;
+  // defeats the SKU-prefix strip, so the display name was the whole
+  // title. Display-name wart, kept as-is in v96 — v99 cleaned it
+  // (plan §5): the entry now shows "Nerve Hammer", key unchanged.
+  check("the Nerve Hammer key is the chunk-11 Nerve Hammer entry (clean name after v99)", ceByKey.get("ghd50dty111nervehammer-ghd50, dty11-1")?.name === "Nerve Hammer" && c11.some((r) => r.key === "ghd50dty111nervehammer-ghd50, dty11-1"), ceByKey.get("ghd50dty111nervehammer-ghd50, dty11-1")?.name ?? "missing");
+  // v99: the fallback suffix is measured from the RAW name — keys
+  // derive from raw names, so the clean name shortens the base on
+  // cleaned rows and the old strip(name) slice misses 2 chunk-12 rows.
+  const fb = (rs) => rs.filter((r) => rawCandidates(r.name).some((raw) => /^x[a-z0-9]{8}$/.test(r.key.slice(strip(raw).length + 1)))).length;
   check("the -x<objectID[:8]> fallback counts are 3 / 12 / 11 per chunk", fb(c11) === 3 && fb(c12) === 12 && fb(c13) === 11, `${fb(c11)} / ${fb(c12)} / ${fb(c13)}`);
   const catalogKeys = CATALOG.map((c) => c.k);
   check("all 29,706 catalog keys are distinct", new Set(catalogKeys).size === 29706, `got ${new Set(catalogKeys).size} distinct`);
@@ -254,18 +271,48 @@ console.log("no duplicates");
     if (seen.has(s)) dupes.push([seen.get(s), r]);
     else seen.set(s, r);
   }
-  // Chunks 11–13 have exactly THREE same-signature pairs — and all
-  // three are genuinely different castings sharing every displayed
-  // field, not a collapse miss: the collapse key includes the
-  // casting, and the source lists each car under two casting numbers
-  // (a Showcase data conflict). Nissan Skyline RS (KDR30) is castings
-  // FJV44 and HE059; Phone Truck is castings 5609 and 5906; Poe's
-  // X-Wing Fighter (2016 Star Wars Starships) is castings DJJ63 and
-  // CKJ71. Both members of each pair are kept. The Poe pair spans
-  // chunks 11–12: the two casting groups share one display name, so
-  // they sort adjacent, and the 2,500-row cap fell between them.
-  check("exactly three same-signature pairs in the new rows (two in chunk 11, one spanning chunks 11–12)", dupes.length === 3 && dupes.filter(([a]) => c11.some((r) => r.key === a.key)).length === 3, JSON.stringify(dupes.map(([a, b]) => [a.key, b.key])));
-  check("the three pairs are the Skyline KDR30, the Phone Truck, and Poe's X-Wing Fighter", JSON.stringify(dupes.map(([a, b]) => [a.key, b.key]).sort()) === JSON.stringify([["nissanskylinerskdr30-he059-1", "nissanskylinerskdr30-x6999-301"], ["phonetruck-5609-5", "phonetruck-5906-2"], ["poesxwingfighter-dmp63-1", "poesxwingfighter-djj63-1"]].sort()), JSON.stringify(dupes.map(([a, b]) => [a.key, b.key])));
+  // Chunks 11–13 have exactly ELEVEN same-signature pairs — and all
+  // are genuinely different castings sharing every displayed field,
+  // not a collapse miss: the collapse key includes the casting, and
+  // the source lists each car under two casting numbers (a Showcase
+  // data conflict). Nissan Skyline RS (KDR30) is castings FJV44 and
+  // HE059; Phone Truck is castings 5609 and 5906; Poe's X-Wing
+  // Fighter (2016 Star Wars Starships) is castings DJJ63 and CKJ71.
+  // Both members of each pair are kept. The Poe pair spans chunks
+  // 11–12: the two casting groups share one display name, so they
+  // sort adjacent, and the 2,500-row cap fell between them. Plus
+  // eight v99 pairs: a Morgan Super 3 pair, a Nerve Hammer pair (the
+  // GHD50, DTY11 wart row cleaned onto "Nerve Hammer"), two
+  // Streamlined Cabover Truck pairs, a Short Nose Sleeper Cab Truck
+  // TRIPLE — three rows (89850-92-3, 89850-93-2, 89307-2) whose raw
+  // names differed and cleaned onto one name, so they surface as two
+  // pairs sharing the 89850-93-2 row — and a Sand Witch TRIPLE —
+  // three rows (6421-mex-1, mex-2, mex-3) surfacing as two pairs
+  // sharing the mex-1 row. All v99 pairs are rows whose raw names
+  // differed and cleaned onto one name in the v99 name cleanup.
+  // (Pairs are listed in encounter order, each pair in sorted-key
+  // order, matching the comparison below.)
+  const KNOWN_DUPES = [
+    ["hyy33morgansuper3-hyy33-1", "morgansuper3-hyw13-1"],
+    ["nissanskylinerskdr30-he059-1", "nissanskylinerskdr30-x6999-301"],
+    ["ghd50dty111nervehammer-ghd50, dty11-1", "nervehammer-ghf81-1"],
+    ["phonetruck-5609-5", "phonetruck-5906-2"],
+    ["poesxwingfighter-djj63-1", "poesxwingfighter-dmp63-1"],
+    ["89850924streamlinedcabovertruck-89850-92-4", "streamlinedcabovertruck-89305-2"],
+    ["89850932shortnosesleepercabtruck-89850-93-2", "shortnosesleepercabtruck-89307-2"],
+    ["89850923shortnosesleepercabtruck-89850-92-3", "89850932shortnosesleepercabtruck-89850-93-2"],
+    ["89850912streamlinedcabovertruck-89850-91-2", "streamlinedcabovertruck-89850-17"],
+    ["6421mex1sandwitch-6421-mex-1", "6421mex2sandwitch-6421-mex-2"],
+    ["6421mex1sandwitch-6421-mex-1", "6421mex3sandwitch-6421-mex-3"],
+  ];
+  const dupePairs = dupes.map(([a, b]) => [a.key, b.key].sort());
+  check("exactly eleven same-signature pairs in the new rows", JSON.stringify(dupePairs) === JSON.stringify(KNOWN_DUPES), JSON.stringify(dupePairs));
+  const ORIGINAL_DUPES = [
+    ["nissanskylinerskdr30-he059-1", "nissanskylinerskdr30-x6999-301"],
+    ["phonetruck-5609-5", "phonetruck-5906-2"],
+    ["poesxwingfighter-djj63-1", "poesxwingfighter-dmp63-1"],
+  ];
+  check("the eleven pairs include the three original ones (Skyline KDR30, Phone Truck, Poe's X-Wing Fighter)", ORIGINAL_DUPES.every(([a, b]) => dupePairs.some(([x, y]) => (x === a && y === b) || (x === b && y === a))), JSON.stringify(dupePairs));
   check("the Poe pair spans chunks 11–12 (DMP63 in chunk 11, DJJ63 in chunk 12)", c11.some((r) => r.key === "poesxwingfighter-dmp63-1") && c12.some((r) => r.key === "poesxwingfighter-djj63-1"));
   const collCount = (rs) => rs.filter((r) => /· \d+ variants$/.test(r.details)).length;
   check("collapsed entries carry a '· N variants' count (212 / 168 / 196 per chunk)", collCount(c11) === 212 && collCount(c12) === 168 && collCount(c13) === 196, `${collCount(c11)} / ${collCount(c12)} / ${collCount(c13)}`);
@@ -274,15 +321,17 @@ console.log("no duplicates");
     for (const r of rs) names.set(r.name, (names.get(r.name) ?? 0) + 1);
     return [...names.entries()].filter(([, n]) => n > 1);
   };
-  // Rows sharing a name differ in signature — except the two known
-  // chunk-11 pairs above (Nissan Skyline RS (KDR30), Phone Truck),
-  // which share a name AND a signature because the source lists them
-  // under two casting numbers.
-  const allowedDupNames = new Set(["Nissan Skyline RS (KDR30)", "Phone Truck"]);
-  check("rows sharing a name differ in signature (173 / 179 / 157 shared names), except the two known chunk-11 pairs", [c11, c12, c13].every((rs, ci) => {
+  // Rows sharing a name differ in signature — except the seven known
+  // dup-pair names (the three originals plus the five v99 cleanup
+  // names), which share a name AND a signature. The v99 pairs live
+  // in chunks 12–13 too (Streamlined Cabover, Short Nose Sleeper,
+  // Sand Witch are all chunk 13), so the allowance applies in every
+  // chunk, not just chunk 11.
+  const allowedDupNames = new Set(["Nissan Skyline RS (KDR30)", "Phone Truck", "Poe's X-Wing Fighter", "Morgan Super 3", "Nerve Hammer", "Streamlined Cabover Truck", "Short Nose Sleeper Cab Truck", "Sand Witch"]);
+  check("rows sharing a name differ in signature (167 / 174 / 158 shared names), except the known dup-pair names", [c11, c12, c13].every((rs, ci) => {
     const shared = sharedCount(rs);
     return shared.every(([n]) => {
-      if (ci === 0 && allowedDupNames.has(n)) return true;
+      if (allowedDupNames.has(n)) return true;
       return new Set(rs.filter((r) => r.name === n).map(sig)).size === rs.filter((r) => r.name === n).length;
     });
   }), `${sharedCount(c11).length} / ${sharedCount(c12).length} / ${sharedCount(c13).length} shared names`);
@@ -303,7 +352,7 @@ console.log("no duplicates");
       byDetails.set(r.details, l);
     }
     const crossName = [...byDetails.values()].filter((l) => l.length > 1 && new Set(l.map((r) => r.name)).size > 1);
-    check("312 cross-name groups share one exact details line in the new rows (multi-pack siblings — expected, not duplicates)", crossName.length === 312, `got ${crossName.length}`);
+    check("308 cross-name groups share one exact details line in the new rows (multi-pack siblings — expected, not duplicates)", crossName.length === 308, `got ${crossName.length}`);
   }
   // details have 3 segments instead of 4+ on exactly eight new rows:
   // the source leaves color/wheels (or the series) blank on them, and

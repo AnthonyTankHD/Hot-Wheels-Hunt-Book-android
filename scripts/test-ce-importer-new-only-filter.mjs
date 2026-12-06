@@ -54,7 +54,7 @@ function eq(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-const STAMP = "v98-2026-12-05-complete-edition-rename";
+const STAMP = "v99-2026-12-05-complete-edition-name-cleanup";
 const squash = (s) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 // Index rows are positional arrays:
