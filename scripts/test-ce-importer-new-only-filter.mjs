@@ -50,7 +50,7 @@ function eq(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-const STAMP = "v95-2026-12-05-complete-edition-chunks-8-10";
+const STAMP = "v96-2026-12-05-complete-edition-chunks-11-13";
 const squash = (s) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 // Index rows are positional arrays:
@@ -61,7 +61,7 @@ const indexRows = index.rows;
 // Deterministic picks from the index + catalog (not hardcoded names):
 // FILTER_CAT = first row of page 1 already in the built-in catalog;
 // FILTER_NEW = the first New row overall (page 1 has no New row left
-// at v95); NEW_TOTAL = how many of the 29,039 rows are New in an
+// at v96); NEW_TOTAL = how many of the 29,039 rows are New in an
 // empty book (customCars empty, so New = name not in the catalog);
 // NEW_INDICES = the filtered Browse source list, in index order.
 // CAT_QUERY = a query whose matches are ALL catalog rows (0 New) —
@@ -72,7 +72,7 @@ const isNew = (r) => !catalogNames.has(squash(r[0]));
 const page1 = indexRows.slice(0, 50);
 const FILTER_CAT = page1.find((r) => !isNew(r));
 const newIndices = indexRows.map((r, i) => (isNew(r) ? i : -1)).filter((i) => i >= 0);
-// Page 1 has no New row left at v95 (chunks 8–10 filled them in), so
+// Page 1 has no New row left at v96 (chunks 11–13 filled them in), so
 // FILTER_NEW is the first New row of the whole index, not of page 1.
 const FILTER_NEW = indexRows[newIndices[0]];
 const NEW_TOTAL = newIndices.length;
@@ -444,19 +444,30 @@ const SEED_HTML = `<!doctype html><html><head><title>seeding</title></head><body
           check("no 'Already in catalog' row survives the filter in Browse", (await panelLacks("Already in catalog")) === true);
 
           // --- Load more pages through the filtered list -------------------
+          // (v96: NEW_TOTAL is 80 — chunks 11–13 filled nearly all the
+          // remaining castings — so one Load more already shows the
+          // whole filtered list. The expectations below are driven by
+          // NEW_TOTAL, not a hardcoded 100, so they still hold when
+          // chunks 14–15 shrink the list further.)
           check("Load more appends the next 50 filtered rows", (await clickPanelButton("Load more")) === true);
+          const afterLoadMore = Math.min(100, NEW_TOTAL);
           check(
-            `browse shows 100 rows after Load more ("Showing 100 of ${NEW_TOTAL.toLocaleString()} new releases")`,
-            await poll(async () => (await rowCount()) === 100 && (await panelHas(`Showing 100 of ${NEW_TOTAL.toLocaleString()} new releases`)), 12, 500),
+            `browse shows ${afterLoadMore} rows after Load more ("Showing ${afterLoadMore} of ${NEW_TOTAL.toLocaleString()} new releases")`,
+            await poll(async () => (await rowCount()) === afterLoadMore && (await panelHas(`Showing ${afterLoadMore} of ${NEW_TOTAL.toLocaleString()} new releases`)), 12, 500),
             `got ${await rowCount()}`,
           );
-          const filtered100 = await rowNames();
-          check("browse 100th filtered row is the 100th New row", filtered100[99] === indexRows[newIndices[99]][0], `got ${JSON.stringify(filtered100[99])}`);
-          check("browse first 50 filtered rows are unchanged after Load more", eq(filtered100.slice(0, 50), filtered50), "first page moved");
-          // The filtered list is only 453 rows: 8 more Load-more taps
-          // reach the end (150 … 450, then 453) — the end-of-list state
+          const filteredAfter = await rowNames();
+          if (NEW_TOTAL >= 100) {
+            check("browse 100th filtered row is the 100th New row", filteredAfter[99] === indexRows[newIndices[99]][0], `got ${JSON.stringify(filteredAfter[99])}`);
+          } else {
+            check("browse last filtered row is the last New row", filteredAfter[NEW_TOTAL - 1] === indexRows[newIndices[NEW_TOTAL - 1]][0], `got ${JSON.stringify(filteredAfter[NEW_TOTAL - 1])}`);
+          }
+          check("browse first 50 filtered rows are unchanged after Load more", eq(filteredAfter.slice(0, 50), filtered50), "first page moved");
+          // The filtered list is only NEW_TOTAL rows: after the two
+          // pages above (50 + Load more), ceil(NEW_TOTAL / 50) - 2
+          // more Load-more taps reach the end — the end-of-list state
           // the full 29,039-row list could never reach live.
-          for (let k = 0; k < 8; k++) {
+          for (let k = 0; k < Math.max(0, Math.ceil(NEW_TOTAL / 50) - 2); k++) {
             await clickPanelButton("Load more");
             await sleep(300);
           }

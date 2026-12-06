@@ -11,7 +11,7 @@
 //     collapsed-away, 292 already represented, 1,465 new
 //     (incl. 1 non-car row: the blank-casting 1968 Custom T-Bird).
 // Final catalog after chunks 1–7 is 16,853 entries (12,360 + 4,493);
-// the cumulative catalog is now 21,764 after chunks 8–10 (v95).
+// the cumulative catalog is now 26,844 after chunks 11–13 (v96).
 // The CSV is ordered by chunk (chunk 1 = rows 1–1,731, chunk 2 =
 // 1,732–3,433, chunk 3 = 3,434–5,182, chunk 4 = 5,183–6,788,
 // chunk 5 = 6,789–8,418, chunk 6 = 8,419–9,816, chunk 7 =
@@ -19,7 +19,7 @@
 // chunk 10 = 14,628–16,192); the "new rows" below are rows 6,789–11,281.
 // Chunk 1 keeps its own suite (test-complete-edition-chunk-1.mjs, now
 // run against the cumulative catalog); the owned-state diff + backup
-// round-trip live there and cover all 16,192 import rows. This suite
+// round-trip live there and cover all 21,272 import rows. This suite
 // covers the delta.
 //
 // Generator note (v91 fix): gen-complete-edition.mjs now derives
@@ -149,8 +149,8 @@ console.log("source wiring");
   const c5 = ceData.slice(6788, 8418);
   const c6 = ceData.slice(8418, 9816);
   const c7 = ceData.slice(9816, 11281);
-  check("catalog has 21,764 entries (16,853 + 4,911)", CATALOG.length === 21764, `got ${CATALOG.length}`);
-  check("complete-edition.csv has 16,192 data rows (chunks 1–10)", ceData.length === 16192, `got ${ceData.length}`);
+  check("catalog has 26,844 entries (21,764 + 5,080)", CATALOG.length === 26844, `got ${CATALOG.length}`);
+  check("complete-edition.csv has 21,272 data rows (chunks 1–13)", ceData.length === 21272, `got ${ceData.length}`);
   check("chunks 5–7 add 4,493 new rows", ceNew.length === 4493, `got ${ceNew.length}`);
   check("chunk slices are 1,630 / 1,398 / 1,465 rows", c5.length === 1630 && c6.length === 1398 && c7.length === 1465, `${c5.length} / ${c6.length} / ${c7.length}`);
   check("CSV chunk boundaries are the sentinels (chunk 5 first/last, chunk 6 first/last, chunk 7 first/last)", c5[0]?.key === "mm013jkg08jln101blvdbruiser-mm013-1" && c5[1629]?.key === "beatnikbandit-6217-26" && c6[0]?.key === "jky381cosmiccoupe-jky38-1" && c6[1397]?.key === "customcamaro-6208-50" && c7[0]?.key === "deoraii-jjk70-1" && c7[1464]?.key === "customfirebird-6212-29", `${c5[0]?.key} / ${c5[1629]?.key} / ${c6[0]?.key} / ${c6[1397]?.key} / ${c7[0]?.key} / ${c7[1464]?.key}`);
@@ -200,7 +200,7 @@ console.log("keys");
   const fb = (rs) => rs.filter((r) => /^x[a-z0-9]{8}$/.test(r.key.slice(strip(r.name).length + 1))).length;
   check("the -x<objectID[:8]> fallback counts are 8 / 7 / 9 per chunk", fb(c5) === 8 && fb(c6) === 7 && fb(c7) === 9, `${fb(c5)} / ${fb(c6)} / ${fb(c7)}`);
   const catalogKeys = CATALOG.map((c) => c.k);
-  check("all 21,764 catalog keys are distinct", new Set(catalogKeys).size === 21764, `got ${new Set(catalogKeys).size} distinct`);
+  check("all 26,844 catalog keys are distinct", new Set(catalogKeys).size === 26844, `got ${new Set(catalogKeys).size} distinct`);
   // The v90 key space = catalog keys that are not new import rows
   // (5,572 pre-existing + 6,788 chunks 1–4 = 12,360) — and not
   // chunks 8–10 rows either, which landed after v90 (v95).
@@ -374,14 +374,14 @@ console.log("new keys are live");
   }
   const stateOf = (s, key) => s.carStates.find((r) => r.carKey === key);
   // The full seeded-book owned-state diff + backup round-trip lives in
-  // the chunk-1 suite and covers all 16,192 import rows. Here: one key
+  // the chunk-1 suite and covers all 21,272 import rows. Here: one key
   // per new chunk is a real, known key to the server — marking each
   // owned works and earns the normal +10 (proves the new keys are
   // live, not just text in catalog.ts).
   const db = openDb();
   const ctx = makeCtx(db);
   const s0 = await call(ctx, "getState", {});
-  check("fresh book: catalog total is 21,764", s0.stats.total === 21764, `got ${s0.stats.total}`);
+  check("fresh book: catalog total is 26,844", s0.stats.total === 26844, `got ${s0.stats.total}`);
   check("fresh book: nothing is owned or marked", s0.stats.owned === 0 && s0.carStates.length === 0, `owned ${s0.stats.owned}, ${s0.carStates.length} states`);
   await call(ctx, "setCarState", { carKey: "mm013jkg08jln101blvdbruiser-mm013-1", owned: true });
   await call(ctx, "setCarState", { carKey: "jky381cosmiccoupe-jky38-1", owned: true });

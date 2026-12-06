@@ -51,7 +51,7 @@ function eq(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-const STAMP = "v95-2026-12-05-complete-edition-chunks-8-10";
+const STAMP = "v96-2026-12-05-complete-edition-chunks-11-13";
 const squash = (s) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 // Index rows are positional arrays:
@@ -64,8 +64,8 @@ const indexRows = index.rows;
 // BROWSE_NEW / BROWSE_NEW2 = the first two rows NOT in the catalog on
 // the first browse page that has at least two of them (the select +
 // import target and the mode-switch persistence target).
-// Page 1 has no New rows left at v95 — chunks 8–10 filled in the last
-// ones — so the New picks come from a later page (page 5 at v95) and
+// Page 1 has no New rows left at v96 — chunks 11–13 filled in the last
+// ones — so the New picks come from a later page (page 420 at v96) and
 // the live flow pages Browse forward to it with Load more.
 const catalogNames = new Set(CATALOG.map((c) => squash(c.n)));
 const page1 = indexRows.slice(0, 50);
@@ -330,8 +330,14 @@ const SEED_HTML = `<!doctype html><html><head><title>seeding</title></head><body
             evalJs(`(() => { const p = ${panelJs}; return p ? p.querySelectorAll('ul li label').length : -1; })()`).catch(() => -1);
           const rowWithStatus = async (name, status) =>
             evalJs(`(() => { const p = ${panelJs}; if (!p) return false; return [...p.querySelectorAll('ul li label')].some((l) => (l.textContent || '').includes(${JSON.stringify(name)}) && (l.textContent || '').includes(${JSON.stringify(status)})); })()`).catch(() => false);
+          // Exact-name match on the bold name span (v96): the picks
+          // moved to browse page 420 as the catalog grew, and
+          // BROWSE_NEW2 ("Tuner") is a substring of 40 earlier Search
+          // matches ("Manga Tuner", the "Japanese Tuners" series, …),
+          // so a whole-label substring find returns the wrong row's
+          // checkbox. The name span is the row's own name, exact.
           const rowChecked = async (name) =>
-            evalJs(`(() => { const p = ${panelJs}; if (!p) return false; const l = [...p.querySelectorAll('ul li label')].find((x) => (x.textContent || '').includes(${JSON.stringify(name)})); const cb = l && l.querySelector('input[type="checkbox"]'); return cb ? cb.checked : false; })()`).catch(() => false);
+            evalJs(`(() => { const p = ${panelJs}; if (!p) return false; const l = [...p.querySelectorAll('ul li label')].find((x) => { const b = x.querySelector('span span'); return b && b.textContent === ${JSON.stringify(name)}; }); const cb = l && l.querySelector('input[type="checkbox"]'); return cb ? cb.checked : false; })()`).catch(() => false);
           const panelHas = async (text) =>
             evalJs(`(() => { const p = ${panelJs}; return p ? (p.textContent || '').includes(${JSON.stringify(text)}) : false; })()`).catch(() => false);
           const clickPanelButton = async (text) =>
@@ -395,9 +401,9 @@ const SEED_HTML = `<!doctype html><html><head><title>seeding</title></head><body
           check("browse 100th row is the 100th index row", names100[99] === indexRows[99][0], `got ${JSON.stringify(names100[99])}, want ${JSON.stringify(indexRows[99][0])}`);
           check("browse first 50 rows are unchanged after Load more", eq(names100.slice(0, 50), names50), "first page moved");
 
-          // --- Page forward to the picks page (v95: page 5) ---------------
+          // --- Page forward to the picks page (v96: page 420) ---------------
           // The New picks live on browse page BROWSE_PAGE, not page 1
-          // (page 1 has no New rows left at v95). Load more until that
+          // (page 1 has no New rows left at v96). Load more until that
           // page is rendered, then the New badge shows there.
           for (let p = 3; p <= BROWSE_PAGE; p++) {
             check(`Load more reaches page ${p}`, (await clickPanelButton("Load more")) === true);
@@ -413,8 +419,11 @@ const SEED_HTML = `<!doctype html><html><head><title>seeding</title></head><body
           );
 
           // --- Selection survives a mode switch -----------------------------
+          // Exact-name match here too (same v96 "Tuner" reason as
+          // rowChecked above): the label must be the row's own name,
+          // not a longer name containing it.
           const selectRow = async (name) =>
-            evalJs(`(() => { const p = ${panelJs}; const l = [...p.querySelectorAll('ul li label')].find((x) => (x.textContent || '').includes(${JSON.stringify(name)}) && (x.textContent || '').includes('New — not in the book yet')); if (!l) return false; const cb = l.querySelector('input[type="checkbox"]'); if (!cb || cb.disabled) return false; cb.click(); return cb.checked; })()`).catch(() => false);
+            evalJs(`(() => { const p = ${panelJs}; const l = [...p.querySelectorAll('ul li label')].find((x) => { const b = x.querySelector('span span'); return b && b.textContent === ${JSON.stringify(name)} && (x.textContent || '').includes('New — not in the book yet'); }); if (!l) return false; const cb = l.querySelector('input[type="checkbox"]'); if (!cb || cb.disabled) return false; cb.click(); return cb.checked; })()`).catch(() => false);
           check(`selecting "${BROWSE_NEW2[0]}" in Browse works`, (await selectRow(BROWSE_NEW2[0])) === true);
           check("switching to Search works", (await clickPanelButton("Search")) === true);
           await setSearch("Search the Complete Edition list", BROWSE_NEW2[0]);

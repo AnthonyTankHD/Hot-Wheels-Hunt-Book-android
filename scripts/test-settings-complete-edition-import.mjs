@@ -80,7 +80,7 @@ function parseCsv(text) {
   return rows.filter((r) => r.some((c) => c.trim() !== ""));
 }
 
-const STAMP = "v95-2026-12-05-complete-edition-chunks-8-10";
+const STAMP = "v96-2026-12-05-complete-edition-chunks-11-13";
 const squash = (s) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 // Index rows are positional arrays:

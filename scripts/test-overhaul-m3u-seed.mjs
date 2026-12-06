@@ -206,7 +206,7 @@ check(
 // --- 5. build identity ----------------------------------------------------
 console.log("stamp");
 const stamp = read(["client", "src", "build-stamp.ts"]);
-check('stamp is v95-2026-12-05-complete-edition-chunks-8-10', has(stamp, '"v95-2026-12-05-complete-edition-chunks-8-10"'));
+check('stamp is v96-2026-12-05-complete-edition-chunks-11-13', has(stamp, '"v96-2026-12-05-complete-edition-chunks-11-13"'));
 
 // --- summary --------------------------------------------------------------
 console.log(`\n${pass} passed, ${fail} failed`);

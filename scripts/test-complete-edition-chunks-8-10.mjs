@@ -18,7 +18,7 @@
 //     (its two blank-casting singletons, Lamborghini Temerario
 //     Alleggerita and MiG-28, were already-represented drops too, so
 //     chunk 10 has no non-car row).
-// Final catalog after chunks 1–10 is 21,764 entries (16,853 + 4,911).
+// Final catalog after chunks 1–13 is 26,844 entries (21,764 + 5,080).
 // The CSV is ordered by chunk (chunk 1 = rows 1–1,731, chunk 2 =
 // 1,732–3,433, chunk 3 = 3,434–5,182, chunk 4 = 5,183–6,788,
 // chunk 5 = 6,789–8,418, chunk 6 = 8,419–9,816, chunk 7 =
@@ -27,7 +27,7 @@
 // 11,282–16,192. No QA rows in these chunks.
 // Chunk 1 keeps its own suite (test-complete-edition-chunk-1.mjs, now
 // run against the cumulative catalog); the owned-state diff + backup
-// round-trip live there and cover all 16,192 import rows. This suite
+// round-trip live there and cover all 21,272 import rows. This suite
 // covers the delta.
 //
 // Per-chunk verification checklist (plan §9) covered here:
@@ -47,7 +47,7 @@
 //   5. No duplicates: no two entries in the chunk share a display
 //      signature (name, casting, series, year, color, wheels) —
 //      unlike chunks 5–7, chunks 8–10 have ZERO same-signature pairs.
-//   6. Search feel at 21,764: the live section types a query and
+//   6. Search feel at 26,844: the live section types a query and
 //      reports the wall time until the filtered list settles (printed,
 //      not graded — the phone estimate is what the ship report judges).
 //
@@ -142,12 +142,12 @@ console.log("source wiring");
   // New rows: everything after the 11,281 chunks 1–7 rows (CSV ordered
   // by chunk). Per-chunk slices: chunk 8 = rows 11,282–13,004, chunk 9 =
   // 13,005–14,627, chunk 10 = 14,628–16,192.
-  const ceNew = ceData.slice(11281);
+  const ceNew = ceData.slice(11281, 16192);
   const c8 = ceData.slice(11281, 13004);
   const c9 = ceData.slice(13004, 14627);
-  const c10 = ceData.slice(14627);
-  check("catalog has 21,764 entries (16,853 + 4,911)", CATALOG.length === 21764, `got ${CATALOG.length}`);
-  check("complete-edition.csv has 16,192 data rows (chunks 1–10)", ceData.length === 16192, `got ${ceData.length}`);
+  const c10 = ceData.slice(14627, 16192);
+  check("catalog has 26,844 entries (21,764 + 5,080)", CATALOG.length === 26844, `got ${CATALOG.length}`);
+  check("complete-edition.csv has 21,272 data rows (chunks 1–13)", ceData.length === 21272, `got ${ceData.length}`);
   check("chunks 8–10 add 4,911 new rows", ceNew.length === 4911, `got ${ceNew.length}`);
   check("chunk slices are 1,723 / 1,623 / 1,565 rows", c8.length === 1723 && c9.length === 1623 && c10.length === 1565, `${c8.length} / ${c9.length} / ${c10.length}`);
   check("CSV chunk boundaries are the sentinels (chunk 8 first/last, chunk 9 first/last, chunk 10 first/last)", c8[0]?.key === "fordmustangmache1400-jjm61-1" && c8[1722]?.key === "fordjcar-6214-9" && c9[0]?.key === "bl027jlb241hotwheelsfordtransitconnect-bl027-1" && c9[1622]?.key === "hotheap-6219-13" && c10[0]?.key === "jjh921maseratishamal-jjh92-1" && c10[1564]?.key === "mercedesbenz280sl-6275-3", `${c8[0]?.key} / ${c8[1722]?.key} / ${c9[0]?.key} / ${c9[1622]?.key} / ${c10[0]?.key} / ${c10[1564]?.key}`);
@@ -168,17 +168,17 @@ console.log("source wiring");
   check("chunk table chunk 10: 1,935 collapsed - 370 already represented = 1,565 new", t10.collapsed_variants - t10.already_represented === 1565 && t10.new_entries === 1565, JSON.stringify(t10));
   check("chunks 8–10 new entries sum to 4,911", t8.new_entries + t9.new_entries + t10.new_entries === 4911, `${t8.new_entries + t9.new_entries + t10.new_entries}`);
   check("gen-complete-edition.mjs derives already-represented from the base catalog, not catalog.ts", has(read(["scripts", "gen-complete-edition.mjs"]), "loadBaseNames") && has(read(["scripts", "gen-complete-edition.mjs"]), "cars.csv") && !/appNames = new Set\(CATALOG\.map/.test(read(["scripts", "gen-complete-edition.mjs"])));
-  check("catalog.ts header says 21764-entry literal", has(read(["server", "src", "catalog.ts"]), "21764-entry literal"));
-  check("build stamp is v95-2026-12-05-complete-edition-chunks-8-10", has(read(["client", "src", "build-stamp.ts"]), "v95-2026-12-05-complete-edition-chunks-8-10"));
+  check("catalog.ts header says 26844-entry literal", has(read(["server", "src", "catalog.ts"]), "26844-entry literal"));
+  check("build stamp is v96-2026-12-05-complete-edition-chunks-11-13", has(read(["client", "src", "build-stamp.ts"]), "v96-2026-12-05-complete-edition-chunks-11-13"));
 }
 
 // --- keys: pattern + distinctness + no collisions ---------------------------
 console.log("keys");
 {
-  const ceNew = ceData.slice(11281);
+  const ceNew = ceData.slice(11281, 16192);
   const c8 = ceData.slice(11281, 13004);
   const c9 = ceData.slice(13004, 14627);
-  const c10 = ceData.slice(14627);
+  const c10 = ceData.slice(14627, 16192);
   const keys = ceNew.map((r) => r.key);
   check("all 4,911 new import keys are distinct", new Set(keys).size === 4911, `got ${new Set(keys).size} distinct`);
   // Import key pattern (plan §7): strip(name)-sku-titlevariation, with
@@ -201,11 +201,14 @@ console.log("keys");
   const fb = (rs) => rs.filter((r) => /^x[a-z0-9]{8}$/.test(r.key.slice(strip(r.name).length + 1))).length;
   check("the -x<objectID[:8]> fallback counts are 8 / 7 / 5 per chunk", fb(c8) === 8 && fb(c9) === 7 && fb(c10) === 5, `${fb(c8)} / ${fb(c9)} / ${fb(c10)}`);
   const catalogKeys = CATALOG.map((c) => c.k);
-  check("all 21,764 catalog keys are distinct", new Set(catalogKeys).size === 21764, `got ${new Set(catalogKeys).size} distinct`);
+  check("all 26,844 catalog keys are distinct", new Set(catalogKeys).size === 26844, `got ${new Set(catalogKeys).size} distinct`);
   // The v94 key space = catalog keys that are not new import rows
-  // (5,572 pre-existing + 11,281 chunks 1–7 = 16,853).
+  // (5,572 pre-existing + 11,281 chunks 1–7 = 16,853). Chunks 11–13
+  // landed after this suite's ship, so their keys are excluded too —
+  // without that the space counts 21,933 (26,844 - 4,911).
   const newKeys = new Set(keys);
-  const v94Keys = new Set(catalogKeys.filter((k) => !newKeys.has(k)));
+  const laterKeys = new Set(ceData.slice(16192).map((r) => r.key));
+  const v94Keys = new Set(catalogKeys.filter((k) => !newKeys.has(k) && !laterKeys.has(k)));
   check("v94 key space is 16,853 keys", v94Keys.size === 16853, `got ${v94Keys.size}`);
   check("no new import key collides with the v94 key space", ceNew.every((r) => !v94Keys.has(r.key)));
   const oldChunksKeys = new Set(ceData.slice(0, 11281).map((r) => r.key));
@@ -220,10 +223,10 @@ console.log("no duplicates");
   // from each emitted row's details. The " · N variants" suffix and
   // origin/rarity segments are NOT part of the signature.
   const sig = (r) => [r.name, r.segs[0], r.segs[1], r.segs[2], r.segs[3]].join(" | ");
-  const ceNew = ceData.slice(11281);
+  const ceNew = ceData.slice(11281, 16192);
   const c8 = ceData.slice(11281, 13004);
   const c9 = ceData.slice(13004, 14627);
-  const c10 = ceData.slice(14627);
+  const c10 = ceData.slice(14627, 16192);
   const seen = new Map();
   const dupes = [];
   for (const r of ceNew) {
@@ -254,7 +257,9 @@ console.log("no duplicates");
   // leaves color/wheels blank on several rows of one release). That is
   // why the collapse key includes the name, and why the live
   // spot-checks below are picked unambiguous (see the guard next to
-  // SPOTS): a details-only finder cannot tell such siblings apart.
+  // SPOTS): a details-only finder cannot tell such siblings apart —
+  // the live finder now matches name AND details, so such twins can
+  // no longer open the wrong car.
   {
     const byDetails = new Map();
     for (const r of ceNew) {
@@ -288,7 +293,7 @@ console.log("no duplicates");
 // of the name, and the Cars list used to recompute them once per car per
 // keystroke — and once per comparison inside the A–Z sort, O(n log n)
 // regex chains. Measured before the patch (exact app cycle, Bun, real
-// 21,764-entry catalog): the empty-query cycle was ~241 ms, ~196 ms of
+// 26,844-entry catalog): the empty-query cycle was ~241 ms, ~196 ms of
 // it inside the sort comparator. After: ~31 ms with the identical
 // order. This section pins both halves: the patch is present in the
 // source, and the decorated A–Z order equals the old comparator's
@@ -377,7 +382,7 @@ console.log("perf patch");
   };
   const oldOrder = [...CATALOG].sort(compareAz).map((c) => c.k);
   const newOrder = sortAz(CATALOG).map((c) => c.k);
-  check("decorated A–Z order equals the old compareAz order on all 21,764 cars", eq(oldOrder, newOrder), `${oldOrder.length} vs ${newOrder.length} keys`);
+  check("decorated A–Z order equals the old compareAz order on all 26,844 cars", eq(oldOrder, newOrder), `${oldOrder.length} vs ${newOrder.length} keys`);
   const cycleMs = time3(() => sortAz(CATALOG));
   console.log(`  empty-query A–Z sort (decorated, median of 3): ${cycleMs.toFixed(1)} ms`);
   check("empty-query A–Z sort is under the 150 ms search grade (VM)", cycleMs < 150, `${cycleMs.toFixed(1)} ms`);
@@ -416,14 +421,14 @@ console.log("new keys are live");
   }
   const stateOf = (s, key) => s.carStates.find((r) => r.carKey === key);
   // The full seeded-book owned-state diff + backup round-trip lives in
-  // the chunk-1 suite and covers all 16,192 import rows. Here: one key
+  // the chunk-1 suite and covers all 21,272 import rows. Here: one key
   // per new chunk is a real, known key to the server — marking each
   // owned works and earns the normal +10 (proves the new keys are
   // live, not just text in catalog.ts).
   const db = openDb();
   const ctx = makeCtx(db);
   const s0 = await call(ctx, "getState", {});
-  check("fresh book: catalog total is 21,764", s0.stats.total === 21764, `got ${s0.stats.total}`);
+  check("fresh book: catalog total is 26,844", s0.stats.total === 26844, `got ${s0.stats.total}`);
   check("fresh book: nothing is owned or marked", s0.stats.owned === 0 && s0.carStates.length === 0, `owned ${s0.stats.owned}, ${s0.carStates.length} states`);
   await call(ctx, "setCarState", { carKey: "fordmustangmache1400-jjm61-1", owned: true });
   await call(ctx, "setCarState", { carKey: "bl027jlb241hotwheelsfordtransitconnect-bl027-1", owned: true });
@@ -469,11 +474,14 @@ const SPOTS = [
   return { key, name: r.name, details: r.details, year: r.segs[0], series: r.segs[1], color: r.segs[2], wheels: r.segs[3], variants: /· (\d+) variants$/.exec(r.details)?.[1] ?? null };
 });
 check("spot-check set includes one collapsed entry per chunk (20 / 31 / 26 variants)", SPOTS.some((s) => s.key === "fordjcar-6214-9" && s.variants === "20") && SPOTS.some((s) => s.key === "hotheap-6219-13" && s.variants === "31") && SPOTS.some((s) => s.key === "mercedesbenz280sl-6275-3" && s.variants === "26"), JSON.stringify(SPOTS.map((s) => [s.key, s.variants])));
-// The live finder below matches tiles by their details line alone, so
-// a spot is only usable if no details-twin can come before it under
-// its own name search: no other catalog entry shares the spot's
-// details AND has a name containing the spot's name AND sorts before
-// the spot's name.
+// The live finder below matches tiles by name AND details (v96 —
+// details alone are not unique: the Fiat 500C spot's details line is
+// shared with the '56 Ford F-100 Truck), so a spot is only usable if
+// no details-twin can come before it under its own name search: no
+// other catalog entry shares the spot's details AND has a name
+// containing the spot's name AND sorts before the spot's name. The
+// guard below is the old details-only condition — stricter than the
+// finder needs, kept as-is.
 check("every spot is unambiguous to the details-only finder (no earlier-sorting details-twin under its own name search)", SPOTS.every((s) => {
   const q = s.name.toLowerCase();
   return !CATALOG.some((c) => c.k !== s.key && (c.x ?? "") === s.details && c.n.toLowerCase().includes(q) && c.n.localeCompare(s.name) < 0);
@@ -675,7 +683,13 @@ const SEED_HTML = `<!doctype html><html><head><title>seeding</title></head><body
             // Poll: the search runs on a deferred value, so the tile may
             // take a beat to appear even with no "Show more" button.
             for (let i = 0; i < 24; i++) {
-              const found = await evalJs(`(() => [...document.querySelectorAll('.tile-details')].some((p) => (p.textContent || '').trim() === ${JSON.stringify(details)}))()`).catch(() => false);
+              // Tile-level match: the name AND the details must both
+              // match the spot (v96 — the Fiat 500C spot's details line
+              // is shared with the '56 Ford F-100 Truck, and a
+              // details-only find returns whichever tile renders
+              // first, including a stale tile from the previous
+              // search while the deferred query settles).
+              const found = await evalJs(`(() => [...document.querySelectorAll('.tile')].some((t) => { const tt = t.querySelector('.tt'); const pd = t.querySelector('.tile-details'); return tt && pd && (tt.textContent || '').trim() === ${JSON.stringify(spot.name)} && (pd.textContent || '').trim() === ${JSON.stringify(details)}; }))()`).catch(() => false);
               if (found) return true;
               await evalJs(`(() => { const g = document.querySelector('[data-group="${groupKey}"]'); if (!g) return false; const b = g.querySelector('button[aria-expanded="false"]'); if (!b) return false; b.click(); return true; })()`).catch(() => false);
               await evalJs(`(() => { const b = [...document.querySelectorAll('button')].find((x) => (x.textContent || '').trim() === 'Show more cars'); if (b) b.click(); return true; })()`).catch(() => false);
@@ -684,11 +698,11 @@ const SEED_HTML = `<!doctype html><html><head><title>seeding</title></head><body
             return false;
           };
           const openTile = async (spot) =>
-            evalJs(`(() => { const p = [...document.querySelectorAll('.tile-details')].find((x) => (x.textContent || '').trim() === ${JSON.stringify(spot.details)}); if (!p) return false; const tile = p.closest('.tile'); if (!tile) return false; const btn = tile.querySelector('button[aria-label^="Open "]'); if (btn) { btn.click(); return true; } const tt = tile.querySelector('.tt'); if (tt) { tt.click(); return true; } return false; })()`).catch(() => false);
+            evalJs(`(() => { const tile = [...document.querySelectorAll('.tile')].find((t) => { const tt = t.querySelector('.tt'); const pd = t.querySelector('.tile-details'); return tt && pd && (tt.textContent || '').trim() === ${JSON.stringify(spot.name)} && (pd.textContent || '').trim() === ${JSON.stringify(spot.details)}; }); if (!tile) return false; const btn = tile.querySelector('button[aria-label^="Open "]'); if (btn) { btn.click(); return true; } const tt = tile.querySelector('.tt'); if (tt) { tt.click(); return true; } return false; })()`).catch(() => false);
           // Search-feel timing: type a query and measure wall time
           // until the filtered tile count settles (the steady-state
           // search+group+sort cycle the app pays per keystroke at
-          // 21,764 entries). Reported, not graded — the ship report
+          // 26,844 entries). Reported, not graded — the ship report
           // judges it against the <150 ms grade.
           const timedSearch = async (q) => {
             const t0 = Date.now();
@@ -717,7 +731,7 @@ const SEED_HTML = `<!doctype html><html><head><title>seeding</title></head><body
           await sleep(1000);
           check("list layout shows tile details lines", (await evalJs(`document.querySelectorAll('.tile-details').length`)) > 0);
 
-          // Search feel at 21,764 (headless Chromium in this VM — a
+          // Search feel at 26,844 (headless Chromium in this VM — a
           // phone WebView is typically 3–5x slower at this string work).
           const feelQueries = ["mustang", "porsche", "1968 original sixteen"];
           const feelTimes = [];

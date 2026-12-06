@@ -303,15 +303,15 @@ function castingGroupKey(name: string): string {
 /* Cached group/sort keys (v95 perf patch): both keys are pure functions
    of the name, and the Cars list recomputes them once per car per
    keystroke — and once per comparison inside the A–Z sort, which is
-   O(n log n) regex chains on a 21,764-car catalog. Measured before the
+   O(n log n) regex chains on a 26,844-car catalog. Measured before the
    patch (exact app cycle, Bun): the empty-query cycle was ~241 ms,
    ~196 ms of it inside the sort comparator. Caching the keys per name
    brings it to ~31 ms with the same order. Same precedent as the
    haystack WeakMap cache below: names are static catalog data, and a
    custom car added at runtime just adds its own entry. The caches are
    name-keyed (not per-car) because many cars share one name's key
-   shape; the entries are two short strings each (~7,100 distinct
-   names at 21,764 cars). */
+   shape; the entries are two short strings each (~8,600 distinct
+   names at 26,844 cars). */
 const groupKeyCache = new Map<string, string>();
 function castingGroupKeyCached(name: string): string {
   const hit = groupKeyCache.get(name);
@@ -327,6 +327,54 @@ function sortKeyCached(name: string): string {
   const key = sortKey(name);
   sortKeyCache.set(name, key);
   return key;
+}
+
+/* Variant-group info for a list of cars (v96 perf patch — factored out
+   of the Cars list so the full-catalog memo below can reuse it): cars
+   whose names differ only by a model year, a bracketed note, or a
+   sequel numeral share a group; a group only counts when at least two
+   of its cars are in the list, and each member maps to the group's
+   display base (the main casting's name, taken from its shortest
+   member) and the group's size. Grouping never merges cars: it only
+   clusters them in the list. */
+function buildGroupInfo(cars: DisplayCar[]): Map<string, { base: string; size: number }> {
+  const byGroup = new Map<string, DisplayCar[]>();
+  for (const car of cars) {
+    const gk = castingGroupKeyCached(car.n);
+    const members = byGroup.get(gk) ?? [];
+    members.push(car);
+    byGroup.set(gk, members);
+  }
+  const info = new Map<string, { base: string; size: number }>();
+  for (const members of byGroup.values()) {
+    if (members.length < 2) continue;
+    // Shortest member by name length (ties: A–Z) — linear scan, not
+    // a sort per group (v95 perf patch; same result as the old sort).
+    let shortest = members[0]!;
+    for (let i = 1; i < members.length; i++) {
+      const m = members[i]!;
+      if (m.n.length < shortest.n.length || (m.n.length === shortest.n.length && compareCars(m, shortest) < 0)) shortest = m;
+    }
+    const base = castingBase(shortest.n);
+    for (const m of members) info.set(m.k, { base, size: members.length });
+  }
+  return info;
+}
+
+/* A–Z order with variant grouping over an explicit group-info map
+   (v96 perf patch — factored out of the Cars list so the full-catalog
+   memo below can reuse it): a grouped car sorts by its main casting's
+   name so the variants sit together under it; singletons sort by their
+   own name exactly as before. Digit-leading keys still file before
+   letters, and the car's own name breaks ties inside a group. This is
+   the v95 decorate-sort-undecorate sort, same order. */
+function sortAzWith(cars: DisplayCar[], groupInfo: Map<string, { base: string; size: number }>): DisplayCar[] {
+  const decorated: [string, string, DisplayCar][] = cars.map((car) => {
+    const primary = groupInfo.has(car.k) ? castingGroupKeyCached(car.n) : sortKeyCached(car.n);
+    return [(/^\d/.test(primary) ? "0" : "1") + primary, sortKeyCached(car.n), car];
+  });
+  decorated.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
+  return decorated.map((d) => d[2]);
 }
 
 /* Variant navigation in the car detail sheet (v91): the members of
@@ -3024,7 +3072,7 @@ function CarsView(props: {
 }) {
   const [query, setQuery] = useState("");
   // v85: the search filters on a deferred value, so typing stays instant
-  // while the (up to 21,764-car) filter + variant grouping + sort run a
+  // while the (up to 26,844-car) filter + variant grouping + sort run a
   // beat behind the keystroke — same pattern Music search already uses.
   const deferredQuery = useDeferredValue(query);
   const filter = props.filter;
@@ -3236,29 +3284,18 @@ function CarsView(props: {
   // merges cars: it only clusters them in the list and collapses each
   // cluster to one group card (see `rows` below); every car keeps its
   // own entry, count, photo, and OWN / TH controls when expanded.
+  //
+  // (v96 perf patch: the full-catalog grouping is memoized once per
+  // catalog, and the empty-query cycle reuses it. `filtered` is a
+  // subset of `props.all`, so equal length means the same set — and
+  // the grouping of the full set is the grouping of the full set,
+  // whichever filter produced it. A typed query still builds its own
+  // grouping over the hits, which is small.)
+  const fullGroupInfo = useMemo(() => buildGroupInfo(props.all), [props.all]);
   const groupInfo = useMemo(() => {
-    const byGroup = new Map<string, DisplayCar[]>();
-    for (const car of filtered) {
-      const gk = castingGroupKeyCached(car.n);
-      const members = byGroup.get(gk) ?? [];
-      members.push(car);
-      byGroup.set(gk, members);
-    }
-    const info = new Map<string, { base: string; size: number }>();
-    for (const members of byGroup.values()) {
-      if (members.length < 2) continue;
-      // Shortest member by name length (ties: A–Z) — linear scan, not
-      // a sort per group (v95 perf patch; same result as the old sort).
-      let shortest = members[0]!;
-      for (let i = 1; i < members.length; i++) {
-        const m = members[i]!;
-        if (m.n.length < shortest.n.length || (m.n.length === shortest.n.length && compareCars(m, shortest) < 0)) shortest = m;
-      }
-      const base = castingBase(shortest.n);
-      for (const m of members) info.set(m.k, { base, size: members.length });
-    }
-    return info;
-  }, [filtered]);
+    if (filtered.length === props.all.length) return fullGroupInfo;
+    return buildGroupInfo(filtered);
+  }, [filtered, fullGroupInfo, props.all]);
   const variantGroupCount = useMemo(
     () => new Set([...groupInfo.values()].map((g) => g.base)).size,
     [groupInfo],
@@ -3287,16 +3324,23 @@ function CarsView(props: {
   // secondary key is its `compareCars` tiebreak — whose own
   // digit-first rule is likewise just code-unit order on sort keys
   // that start with [a-z0-9].)
-  const sortAz = (cars: DisplayCar[]): DisplayCar[] => {
-    const decorated: [string, string, DisplayCar][] = cars.map((car) => {
-      const primary = groupInfo.has(car.k) ? castingGroupKeyCached(car.n) : sortKeyCached(car.n);
-      return [(/^\d/.test(primary) ? "0" : "1") + primary, sortKeyCached(car.n), car];
-    });
-    decorated.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
-    return decorated.map((d) => d[2]);
-  };
+  const sortAz = (cars: DisplayCar[]): DisplayCar[] => sortAzWith(cars, groupInfo);
+  // (v96 perf patch: the full-catalog A–Z order is memoized once per
+  // catalog (`fullCatalogAz`), and the empty-query cycle reuses it
+  // instead of re-sorting 26,844 cars per keystroke. `filtered` is a
+  // subset of `props.all`, so equal length means the same set, and the
+  // A–Z order of the full set is the A–Z order of the full set. A
+  // typed query still sorts its own hits, which is small. The memo
+  // refreshes whenever the catalog itself changes — a custom car
+  // added, an override applied — because `props.all` is a memo over
+  // the book data.)
+  const fullCatalogAz = useMemo(
+    () => sortAzWith(props.all, fullGroupInfo),
+    [props.all, fullGroupInfo],
+  );
 
   const ordered = useMemo(() => {
+    if (sort === "az" && filtered.length === props.all.length) return fullCatalogAz;
     if (sort === "series") {
       return [...filtered].sort((a, b) => {
         const [ra, ya] = seriesRank(a);
@@ -3311,7 +3355,7 @@ function CarsView(props: {
     return sortAz(filtered);
     // sortAz reads groupInfo, which is a memo over `filtered`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filtered, sort, groupInfo, props.stateMap]);
+  }, [filtered, sort, groupInfo, props.stateMap, fullCatalogAz, props.all]);
 
   // Collapsed rows for the list: each variant group becomes ONE row
   // (one card) whose members sit under it, in the current sort order;
